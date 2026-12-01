@@ -1,7 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { randomUUID } from "node:crypto";
-import { bookingCode, overlaps, type Booking, type BookingStatus, type TakenSlot } from "@/lib/booking-rules";
+import { bookingCode, type CustomerHistory, isPast, overlaps, phoneKey, type Booking, type BookingStatus, type TakenSlot } from "@/lib/booking-rules";
 
 /**
  * Where bookings live. With DATABASE_URL set (production) they are stored in
@@ -18,7 +18,7 @@ export class SlotTakenError extends Error {
   }
 }
 
-export type NewBooking = Omit<Booking, "id" | "code" | "createdAt">;
+export type NewBooking = Omit<Booking, "id" | "code" | "createdAt" | "noShow">;
 
 export interface BookingStore {
   taken(branch: string, date: string): Promise<TakenSlot[]>;
@@ -35,6 +35,9 @@ export interface BookingStore {
   claimReminder(id: string): Promise<boolean>;
   get(id: string): Promise<Booking | null>;
   setStatus(id: string, status: BookingStatus): Promise<Booking | null>;
+  setNoShow(id: string, noShow: boolean): Promise<Booking | null>;
+  /** Past record per phoneKey, for the phone numbers given. Missing keys have no history. */
+  history(phones: string[], now?: Date): Promise<Record<string, CustomerHistory>>;
   ping(): Promise<void>;
 }
 
@@ -53,7 +56,7 @@ function memoryStore(): BookingStore {
     async create(input) {
       const clash = [...rows.values()].some((b) => live(b) && b.fieldId === input.fieldId && b.date === input.date && overlaps(b, input));
       if (clash) throw new SlotTakenError();
-      const booking: Booking = { ...input, id: randomUUID(), code: bookingCode(), createdAt: new Date().toISOString() };
+      const booking: Booking = { ...input, id: randomUUID(), code: bookingCode(), createdAt: new Date().toISOString(), noShow: false };
       rows.set(booking.id, booking);
       return booking;
     },
@@ -91,6 +94,25 @@ function memoryStore(): BookingStore {
       rows.set(id, next);
       return next;
     },
+    async setNoShow(id, noShow) {
+      const booking = rows.get(id);
+      if (!booking) return null;
+      const next = { ...booking, noShow };
+      rows.set(id, next);
+      return next;
+    },
+    async history(phones, now = new Date()) {
+      const want = new Set(phones.map(phoneKey).filter(Boolean));
+      const out: Record<string, CustomerHistory> = {};
+      for (const b of rows.values()) {
+        const key = phoneKey(b.phone);
+        if (!want.has(key) || b.status !== "confirmed" || !isPast(b.date, b.startMin, now)) continue;
+        const h = (out[key] ??= { visits: 0, noShows: 0 });
+        if (b.noShow) h.noShows++;
+        else h.visits++;
+      }
+      return out;
+    },
     async ping() {},
   };
 }
@@ -126,6 +148,7 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS bookings_branch_date ON bookings (branch, date)`,
   `CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date)`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminded_at timestamptz`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS no_show boolean NOT NULL DEFAULT false`,
   `CREATE INDEX IF NOT EXISTS bookings_customer ON bookings (telegram_user_id, date) WHERE telegram_user_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending'`,
 ];
@@ -151,9 +174,10 @@ const toBooking = (r: Row): Booking => ({
   telegramUserId: r.telegram_user_id ? String(r.telegram_user_id) : null,
   telegramUsername: r.telegram_username ? String(r.telegram_username) : null,
   createdAt: new Date(String(r.created_at)).toISOString(),
+  noShow: r.no_show === true,
 });
 
-const COLUMNS = `id, code, branch, field_id, date::text AS date, start_min, end_min, status, name, phone, players, note, price_usd, source, telegram_user_id, telegram_username, created_at`;
+const COLUMNS = `id, code, branch, field_id, date::text AS date, start_min, end_min, status, name, phone, players, note, price_usd, source, telegram_user_id, telegram_username, created_at, no_show`;
 
 const isOverlap = (error: unknown): boolean => (error as { code?: string })?.code === "23P01";
 const isDuplicateCode = (error: unknown): boolean => (error as { code?: string; constraint?: string })?.code === "23505";
@@ -227,6 +251,23 @@ function postgresStore(url: string): BookingStore {
         if (isOverlap(error)) throw new SlotTakenError();
         throw error;
       }
+    },
+    async setNoShow(id, noShow) {
+      const rows = await q(`UPDATE bookings SET no_show = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`, [id, noShow]);
+      return rows[0] ? toBooking(rows[0]) : null;
+    },
+    async history(phones, now = new Date()) {
+      const keys = [...new Set(phones.map(phoneKey).filter(Boolean))];
+      if (!keys.length) return {};
+      // Same normalisation as phoneKey(), in SQL. Only games that have started count.
+      const rows = await q(
+        `SELECT k AS key, count(*) FILTER (WHERE NOT no_show) AS visits, count(*) FILTER (WHERE no_show) AS no_shows
+         FROM (SELECT regexp_replace(regexp_replace(phone, '\\D', '', 'g'), '^855', '0') AS k, no_show, date, start_min FROM bookings WHERE status = 'confirmed') t
+         WHERE k = ANY($1) AND (date + make_interval(mins => start_min)) <= ($2::timestamptz AT TIME ZONE 'Asia/Phnom_Penh')
+         GROUP BY k`,
+        [keys, now.toISOString()],
+      );
+      return Object.fromEntries(rows.map((r) => [String(r.key), { visits: Number(r.visits), noShows: Number(r.no_shows) }]));
     },
     async ping() {
       await q(`SELECT 1`);

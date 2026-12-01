@@ -131,3 +131,12 @@ describe("openState", () => {
     expect(openState(branch, new Date("2026-11-26T22:59:00Z"))).toEqual({ open: false, opensAt: "06:00" }); // 05:59
   });
 });
+
+describe("phoneKey", () => {
+  it("matches local and international forms", async () => {
+    const { phoneKey } = await import("./booking-rules");
+    expect(phoneKey("+855 12 345 678")).toBe("012345678");
+    expect(phoneKey("012-345-678")).toBe("012345678");
+    expect(phoneKey("")).toBe("");
+  });
+});

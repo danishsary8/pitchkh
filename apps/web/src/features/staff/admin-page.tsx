@@ -13,7 +13,7 @@ import { EmptyState, ErrorState } from "@/components/common/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type Booking, type BookingStatus, hhmm } from "@/lib/booking-rules";
+import { type Booking, type BookingStatus, type CustomerHistory, hhmm, phoneKey } from "@/lib/booking-rules";
 import { BRANCHES, branchName, findBranch } from "@/lib/branches";
 import { client, HttpError } from "@/lib/client";
 import { useDates } from "@/lib/format";
@@ -22,6 +22,7 @@ import { getMiniApp } from "@/lib/telegram-webapp";
 import { cn } from "@/lib/utils";
 import { AddBookingSheet } from "./add-booking";
 import { ContactButtons } from "./contact-buttons";
+import { HistoryBadge } from "./customer-history";
 import { BookingSheet } from "./booking-sheet";
 import { DayGrid } from "./day-grid";
 
@@ -83,7 +84,17 @@ function Board() {
     onError: (error) => toast.error(error instanceof HttpError && error.code === "slot_taken" ? t("staff.toast.clash") : t("book.errors.unavailable")),
   });
 
+  const noShow = useMutation({
+    mutationFn: ({ id, value }: { id: string; value: boolean }) => client.admin.setNoShow(id, value),
+    onSuccess: (booking) => {
+      toast.success(t(booking.noShow ? "staff.noShow.marked" : "staff.noShow.unmarked", { code: booking.code }));
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: () => toast.error(t("book.errors.unavailable")),
+  });
+
   if (!branch) return null;
+  const history = data.data?.history ?? {};
   const all = [...(data.data?.day ?? []), ...(data.data?.pending ?? [])];
   const opened = all.find((b) => b.id === openId) ?? null;
   const setBookingStatus = (id: string, next: BookingStatus) => status.mutate({ id, next });
@@ -106,7 +117,7 @@ function Board() {
         </div>
       </div>
 
-      <PendingList bookings={data.data?.pending ?? []} loading={data.isPending} onOpen={setOpenId} onStatus={setBookingStatus} busy={status.isPending} />
+      <PendingList history={history} bookings={data.data?.pending ?? []} loading={data.isPending} onOpen={setOpenId} onStatus={setBookingStatus} busy={status.isPending} />
 
       <section className="flex flex-col gap-3" aria-labelledby="day-title">
         <h2 id="day-title" className="text-lg font-bold">{t("staff.schedule")}</h2>
@@ -138,7 +149,7 @@ function Board() {
         </ul>
       </section>
 
-      <BookingSheet booking={opened} onClose={() => setOpenId(null)} onStatus={setBookingStatus} busy={status.isPending} />
+      <BookingSheet booking={opened} history={history} onClose={() => setOpenId(null)} onStatus={setBookingStatus} onNoShow={(id, value) => noShow.mutate({ id, value })} busy={status.isPending || noShow.isPending} />
       {adding ? (
         <AddBookingSheet
           branch={branch}
@@ -156,7 +167,7 @@ function Board() {
   );
 }
 
-function PendingList({ bookings, loading, onOpen, onStatus, busy }: { bookings: Booking[]; loading: boolean; onOpen: (id: string) => void; onStatus: (id: string, s: BookingStatus) => void; busy: boolean }) {
+function PendingList({ history, bookings, loading, onOpen, onStatus, busy }: { history: Record<string, CustomerHistory>; bookings: Booking[]; loading: boolean; onOpen: (id: string) => void; onStatus: (id: string, s: BookingStatus) => void; busy: boolean }) {
   const t = useTranslations();
   const locale = useLocale();
   const dates = useDates();
@@ -182,6 +193,7 @@ function PendingList({ bookings, loading, onOpen, onStatus, busy }: { bookings: 
                   <span className="text-sm">{branch ? branchName(branch, locale) : b.branch} · {field?.name ?? b.fieldId}</span>
                   <span className="font-num text-sm text-muted-foreground">{dates.day(b.date)} · {hhmm(b.startMin)}–{hhmm(b.endMin)} · <Price usd={b.priceUsd} khrClassName="hidden" /></span>
                 </button>
+                {b.phone ? <HistoryBadge history={history[phoneKey(b.phone)]} /> : null}
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={busy} onClick={() => onStatus(b.id, "confirmed")}><Check />{t("staff.confirm")}</Button>
                   <Button size="sm" variant="secondary" disabled={busy} onClick={() => onStatus(b.id, "cancelled")}><X />{t("staff.decline")}</Button>

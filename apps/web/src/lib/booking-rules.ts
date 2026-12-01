@@ -42,6 +42,21 @@ export interface Booking {
   telegramUserId: string | null;
   telegramUsername: string | null;
   createdAt: string;
+  /** Staff marked that nobody came. Only on confirmed bookings that have started. */
+  noShow: boolean;
+}
+
+/** One phone number however it was typed: "+855 12 345 678" and "012345678" match. */
+export const phoneKey = (phone: string): string => {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("855") ? `0${digits.slice(3)}` : digits;
+};
+
+/** A customer's record with the business, matched by phone number. */
+export interface CustomerHistory {
+  /** Confirmed games that have been played (no-shows not included). */
+  visits: number;
+  noShows: number;
 }
 
 /** 1110 -> "18:30" */

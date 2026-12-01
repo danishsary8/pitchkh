@@ -5,7 +5,7 @@ import { buildReport, change, rangeWindow, reportCsv } from "./report";
 const b = (over: Partial<Booking>): Booking => ({
   id: "x", code: "PK-1", branch: "sen-sok", fieldId: "sen-sok-f1", date: "2026-12-01", startMin: 1080, endMin: 1170,
   status: "confirmed", name: "Dara", phone: "012", players: 10, note: "", priceUsd: 30, source: "customer",
-  telegramUserId: null, telegramUsername: null, createdAt: "2026-11-30T00:00:00.000Z", ...over,
+  telegramUserId: null, telegramUsername: null, createdAt: "2026-11-30T00:00:00.000Z", noShow: false, ...over,
 });
 
 describe("rangeWindow", () => {
@@ -60,5 +60,12 @@ describe("change / csv", () => {
     const csv = reportCsv([b({ name: "=HYPERLINK(1)", note: "", phone: "012, 345" })]);
     expect(csv).toContain("'=HYPERLINK(1)");
     expect(csv).toContain('"012, 345"');
+  });
+});
+
+describe("no-shows", () => {
+  it("earn nothing and are counted on their own", () => {
+    const r = buildReport("week", "all", "2026-12-01", [b({}), b({ noShow: true, fieldId: "x2" })]);
+    expect(r.totals).toMatchObject({ revenueUsd: 30, bookings: 1, noShows: 1 });
   });
 });

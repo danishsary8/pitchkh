@@ -169,3 +169,18 @@ describe("GET /api/cron/reminders", () => {
     expect(first.sent).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("no-show", () => {
+  it("can be marked only on a confirmed game that has started, and shows in history", async () => {
+    const { getStore } = await import("@/server/store");
+    const store = getStore();
+    const base = { branch: "sen-sok", fieldId: "sen-sok-f1", startMin: 600, endMin: 660, name: "N", phone: "097 111 222", players: 10, note: "", priceUsd: 20, source: "customer" as const, telegramUserId: null, telegramUsername: null };
+    const past = await store.create({ ...base, date: "2024-05-05", status: "confirmed" });
+    const future = await store.create({ ...base, date: addDays(tomorrow, 3), status: "confirmed" });
+    const mark = (id: string, noShow: boolean) => setStatus(request(`/api/admin/bookings/${id}`, { method: "PATCH", tg: staff, body: { noShow } }), params({ id }));
+    expect((await mark(future.id, true)).status).toBe(409);
+    expect((await (await mark(past.id, true)).json()).booking.noShow).toBe(true);
+    const list = await (await adminList(request(`/api/admin/bookings?branch=sen-sok&date=${future.date}`, { tg: staff }))).json();
+    expect(list.history["097111222"]).toEqual({ visits: 0, noShows: 1 });
+  });
+});

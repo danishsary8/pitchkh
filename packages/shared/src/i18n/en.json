@@ -295,7 +295,8 @@
       "price": "Price",
       "source": "From",
       "sent": "Sent",
-      "note": "Note"
+      "note": "Note",
+      "customer": "Customer"
     },
     "source": {
       "customer": "Customer app",
@@ -339,11 +340,23 @@
       "source": "Who booked",
       "fromApp": "Customer app",
       "fromStaff": "Staff",
-      "waiting": "{pending} waiting · {cancelled} cancelled",
+      "waiting": "{pending} waiting · {cancelled} cancelled · {noShows} no-show",
       "empty": "No confirmed bookings in this period yet.",
       "csv": "Download CSV",
       "csvFailed": "Couldn't download the file.",
       "note": "Revenue counts confirmed bookings by the day they are played."
+    },
+    "history": {
+      "new": "New customer",
+      "visits": "{count, plural, one {# visit} other {# visits}}",
+      "noShows": "{count, plural, one {# no-show} other {# no-shows}}"
+    },
+    "noShow": {
+      "badge": "No-show",
+      "mark": "Mark no-show",
+      "undo": "Undo no-show",
+      "marked": "{code} marked as a no-show",
+      "unmarked": "{code}: no-show removed"
     }
   },
   "my": {

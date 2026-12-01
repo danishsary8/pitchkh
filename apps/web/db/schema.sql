@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE INDEX IF NOT EXISTS bookings_branch_date ON bookings (branch, date);
 CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date);
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminded_at timestamptz;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS no_show boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS bookings_customer ON bookings (telegram_user_id, date) WHERE telegram_user_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending';

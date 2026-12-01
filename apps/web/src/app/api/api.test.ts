@@ -119,3 +119,21 @@ describe("request size", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("GET /api/admin/report", () => {
+  it("is staff-only, validates input, and totals confirmed bookings", async () => {
+    const { GET: report } = await import("./admin/report/route");
+    const today = dateInPP(new Date());
+    const made = await adminCreate(request("/api/admin/bookings", { method: "POST", tg: staff, body: { ...order, date: today, startMin: 23 * 60 - 60, duration: 60 } }));
+    expect((await report(request("/api/admin/report?range=week", { tg: stranger }))).status).toBe(403);
+    expect((await report(request("/api/admin/report?range=decade", { tg: staff }))).status).toBe(400);
+    const res = await report(request("/api/admin/report?range=week&branch=all", { tg: staff }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.buckets).toHaveLength(7);
+    if (made.status === 201) expect(body.totals.bookings).toBe(1);
+    const csv = await report(request("/api/admin/report?range=year&format=csv", { tg: staff }));
+    expect(csv.headers.get("content-type")).toContain("text/csv");
+    expect(await csv.text()).toMatch(/^code,date,start/);
+  });
+});

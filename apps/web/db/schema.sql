@@ -29,5 +29,6 @@ CREATE TABLE IF NOT EXISTS bookings (
   );
 
 CREATE INDEX IF NOT EXISTS bookings_branch_date ON bookings (branch, date);
+CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date);
 
 CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending';

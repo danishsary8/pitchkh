@@ -1,5 +1,5 @@
 import "server-only";
-import { formatUsd } from "@pitchkh/shared";
+import { formatKhr, formatUsd, usdToKhr } from "@pitchkh/shared";
 import { findBranch } from "@/lib/branches";
 import { hhmm, type Booking } from "@/lib/booking-rules";
 import { chatLinks } from "@/lib/customer-contact";
@@ -45,11 +45,59 @@ export async function notifyNewBooking(b: Booking): Promise<void> {
   );
 }
 
-/** Tells the customer (if they booked from Telegram) that staff confirmed or declined. */
+const duration = (min: number): string => (min % 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}` : `${min / 60}h`);
+
+/**
+ * The receipt sent to the customer when staff confirm. A monospaced block so
+ * the labels and amounts line up in every Telegram client.
+ */
+export function receiptText(b: Booking): string {
+  const branch = findBranch(b.branch);
+  const field = branch?.fields.find((f) => f.id === b.fieldId);
+  const row = (label: string, value: string): string => `${label.padEnd(8)}${value}`;
+  const rule = "─".repeat(28);
+  const lines = [
+    row("Code", b.code),
+    row("Date", b.date),
+    row("Time", `${hhmm(b.startMin)}–${hhmm(b.endMin)} (${duration(b.endMin - b.startMin)})`),
+    row("Venue", branch?.name ?? b.branch),
+    row("Pitch", field ? `${field.name} · ${field.format}` : b.fieldId),
+    row("Name", b.name),
+    row("Players", String(b.players)),
+    rule,
+    row("TOTAL", `${formatUsd(b.priceUsd)}  ≈ ${formatKhr(usdToKhr(b.priceUsd))}`),
+    row("Payment", "at the venue"),
+  ];
+  return [
+    `✅ <b>Booking confirmed</b>`,
+    `See you on the pitch, ${escapeHtml(b.name)}!`,
+    "",
+    `<pre>${escapeHtml(lines.join("\n"))}</pre>`,
+    branch?.address ? `📍 ${escapeHtml(branch.address)}` : "",
+    "Please arrive 10 minutes early. A pitch is released if nobody shows up within 30 minutes.",
+  ]
+    .filter((line, i, all) => line !== "" || all[i - 1] !== "")
+    .join("\n");
+}
+
+/** Buttons under the receipt: directions, and back to the app. */
+export function receiptButtons(b: Booking): InlineButton[][] {
+  const branch = findBranch(b.branch);
+  const rows: InlineButton[][] = [];
+  if (branch?.mapsUrl) rows.push([{ text: "🗺 Directions", url: branch.mapsUrl }]);
+  rows.push([{ text: "⚽ Book again", web_app: { url: `${siteUrl}/en/branch/${b.branch}` } }]);
+  return rows;
+}
+
+/** Tells the customer (if they booked from Telegram) that staff confirmed (with a receipt) or cancelled. */
 export async function notifyCustomer(b: Booking): Promise<void> {
   if (!b.telegramUserId || b.source !== "customer") return;
+  if (b.status === "confirmed") {
+    // Retry without buttons: a malformed maps link must never cost the customer their receipt.
+    if (!(await sendMessage(b.telegramUserId, receiptText(b), receiptButtons(b)))) await sendMessage(b.telegramUserId, receiptText(b));
+    return;
+  }
+  if (b.status !== "cancelled") return;
   const d = describe(b);
-  const head = b.status === "confirmed" ? `✅ <b>Booking confirmed</b> ${b.code}` : b.status === "cancelled" ? `❌ <b>Booking cancelled</b> ${b.code}` : null;
-  if (!head) return;
-  await sendMessage(b.telegramUserId, [head, `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`, `🗓 ${d.when}`, `💵 ${formatUsd(b.priceUsd)}, pay at the venue`].join("\n"));
+  await sendMessage(b.telegramUserId, [`❌ <b>Booking cancelled</b> ${b.code}`, `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`, `🗓 ${d.when}`, "Sorry! Tap below to pick another time."].join("\n"), [[{ text: "⚽ Book again", web_app: { url: `${siteUrl}/en/branch/${b.branch}` } }]]);
 }

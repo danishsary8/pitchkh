@@ -57,3 +57,29 @@ describe("notifyNewBooking", () => {
     expect(sent[1]?.text).toContain("Sok &lt;Dara&gt;");
   });
 });
+
+describe("receipt", () => {
+  it("lines up the details in a monospaced block and escapes names", async () => {
+    const { receiptText, receiptButtons } = await import("./notify");
+    const text = receiptText({ ...booking, status: "confirmed" });
+    expect(text).toContain("<pre>");
+    expect(text).toContain("PK-TEST2");
+    expect(text).toContain("18:00–19:00 (1h)");
+    expect(text).toContain("Sok &lt;Dara&gt;");
+    expect(text).not.toContain("<Dara>");
+    expect(receiptButtons(booking).at(-1)?.[0]?.web_app?.url).toContain("/en/branch/sen-sok");
+  });
+
+  it("is sent to the customer on confirm, and only to Telegram customers", async () => {
+    process.env.TELEGRAM_BOT_TOKEN = "123:TEST";
+    const sent: Sent[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: { body: string }) => (sent.push(JSON.parse(init.body)), new Response("{}"))));
+    const { notifyCustomer } = await import("./notify");
+    await notifyCustomer({ ...booking, status: "confirmed" });
+    await notifyCustomer({ ...booking, status: "confirmed", source: "admin" });
+    await notifyCustomer({ ...booking, status: "confirmed", telegramUserId: null });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.chat_id).toBe("42");
+    expect(sent[0]?.text).toContain("Booking confirmed");
+  });
+});

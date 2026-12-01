@@ -314,6 +314,36 @@
       "notConfigured": "The server isn't set up yet: TELEGRAM_BOT_TOKEN is missing.",
       "yourId": "Your Telegram ID:"
     },
-    "chatByPhone": "Chat by phone"
+    "chatByPhone": "Chat by phone",
+    "reportLink": "Report",
+    "report": {
+      "title": "Report",
+      "allBranches": "All branches",
+      "range": {
+        "day": "Today",
+        "week": "7 days",
+        "month": "30 days",
+        "6m": "6 months",
+        "year": "Year"
+      },
+      "revenue": "Revenue",
+      "bookings": "Bookings",
+      "hours": "Hours played",
+      "avg": "Average booking",
+      "vsBefore": "{pct}% vs before",
+      "noBefore": "Nothing to compare yet",
+      "chart": "Revenue over time",
+      "byBranch": "By branch",
+      "byPitch": "Top pitches",
+      "busiest": "Busiest start times",
+      "source": "Who booked",
+      "fromApp": "Customer app",
+      "fromStaff": "Staff",
+      "waiting": "{pending} waiting · {cancelled} cancelled",
+      "empty": "No confirmed bookings in this period yet.",
+      "csv": "Download CSV",
+      "csvFailed": "Couldn't download the file.",
+      "note": "Revenue counts confirmed bookings by the day they are played."
+    }
   }
 }

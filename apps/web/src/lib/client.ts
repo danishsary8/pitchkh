@@ -1,6 +1,7 @@
 "use client";
 
 import type { Booking, BookingRequest, BookingStatus, TakenSlot } from "./booking-rules";
+import type { Report, ReportRange } from "./report";
 import { telegramInitData } from "./telegram-webapp";
 
 export class HttpError extends Error {
@@ -47,6 +48,18 @@ export const client = {
     me: () => call<{ ok: true; name: string }>("/api/admin/me"),
     day: (branch: string, date: string) => call<{ day: Booking[]; pending: Booking[] }>(`/api/admin/bookings?branch=${encodeURIComponent(branch)}&date=${date}`),
     create: (body: Omit<BookingRequest, "phone" | "players"> & { phone: string; players: number }) => call<{ booking: Booking }>("/api/admin/bookings", { method: "POST", body }).then((r) => r.booking),
+    report: (range: ReportRange, branch: string) => call<Report>(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}`),
+    /** The period's bookings as a CSV file, fetched with the Telegram identity and saved by the browser. */
+    reportCsv: async (range: ReportRange, branch: string): Promise<void> => {
+      const initData = telegramInitData();
+      const response = await fetch(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}&format=csv`, { headers: initData ? { "x-telegram-init-data": initData } : {}, cache: "no-store" }).catch(() => null);
+      if (!response?.ok) throw new HttpError(response?.status ?? 0, "unavailable");
+      const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "pitchkh-report.csv";
+      const url = URL.createObjectURL(await response.blob());
+      const a = Object.assign(document.createElement("a"), { href: url, download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    },
     setStatus: (id: string, status: BookingStatus) => call<{ booking: Booking }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { status } }).then((r) => r.booking),
   },
 };

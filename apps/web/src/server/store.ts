@@ -25,6 +25,8 @@ export interface BookingStore {
   create(input: NewBooking): Promise<Booking>;
   listDay(branch: string, date: string): Promise<Booking[]>;
   listPending(fromDate: string): Promise<Booking[]>;
+  /** Every booking played from `from` to `to` (inclusive), all branches. For reports. */
+  listRange(from: string, to: string): Promise<Booking[]>;
   get(id: string): Promise<Booking | null>;
   setStatus(id: string, status: BookingStatus): Promise<Booking | null>;
   ping(): Promise<void>;
@@ -53,6 +55,9 @@ function memoryStore(): BookingStore {
     },
     async listPending(fromDate) {
       return sort([...rows.values()].filter((b) => b.status === "pending" && b.date >= fromDate));
+    },
+    async listRange(from, to) {
+      return sort([...rows.values()].filter((b) => b.date >= from && b.date <= to));
     },
     async get(id) {
       return rows.get(id) ?? null;
@@ -101,6 +106,7 @@ export const SCHEMA = [
     ) WHERE (status <> 'cancelled')
   )`,
   `CREATE INDEX IF NOT EXISTS bookings_branch_date ON bookings (branch, date)`,
+  `CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date)`,
   `CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending'`,
 ];
 
@@ -175,6 +181,9 @@ function postgresStore(url: string): BookingStore {
     },
     async listPending(fromDate) {
       return (await q(`SELECT ${COLUMNS} FROM bookings WHERE status = 'pending' AND date >= $1 ORDER BY date, start_min LIMIT 200`, [fromDate])).map(toBooking);
+    },
+    async listRange(from, to) {
+      return (await q(`SELECT ${COLUMNS} FROM bookings WHERE date BETWEEN $1 AND $2 ORDER BY date, start_min`, [from, to])).map(toBooking);
     },
     async get(id) {
       const rows = await q(`SELECT ${COLUMNS} FROM bookings WHERE id = $1`, [id]);

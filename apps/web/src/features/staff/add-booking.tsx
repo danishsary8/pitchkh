@@ -1,5 +1,6 @@
 "use client";
 
+import { weekdayOf } from "@pitchkh/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
@@ -8,15 +9,16 @@ import { Sheet } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
-import { type Booking, DURATIONS, hhmm, isPast, STAFF_GRACE_MIN, startTimes } from "@/lib/booking-rules";
+import { type Booking, DURATIONS, hhmm, isPast, REPEAT_WEEKS, STAFF_GRACE_MIN, startTimes } from "@/lib/booking-rules";
 import type { Branch } from "@/lib/branches";
 import { client, HttpError } from "@/lib/client";
 import { useDates } from "@/lib/format";
 
 /** Staff add a walk-in or phone booking. It is confirmed at once and blocks the slot for customers. */
-export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { branch: Branch; date: string; initial: { fieldId: string; startMin: number }; onClose: () => void; onDone: (b: Booking) => void }) {
+export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { branch: Branch; date: string; initial: { fieldId: string; startMin: number }; onClose: () => void; onDone: (result: { booking: Booking; created: number; skipped: string[] }) => void }) {
   const t = useTranslations();
   const dates = useDates();
+  const weekdays = useTranslations("calendar")("weekdays").split("|");
   const [fieldId, setFieldId] = useState(initial.fieldId);
   const [duration, setDuration] = useState<number>(60);
   const times = startTimes(branch, duration).filter((m) => !isPast(date, m, new Date(), STAFF_GRACE_MIN));
@@ -24,10 +26,11 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
+  const [repeatWeeks, setRepeatWeeks] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
-    mutationFn: () => client.admin.create({ branch: branch.slug, fieldId, date, startMin, duration, name: name.trim(), phone: phone.trim(), players: 1, note: note.trim() }),
+    mutationFn: () => client.admin.create({ branch: branch.slug, fieldId, date, startMin, duration, name: name.trim(), phone: phone.trim(), players: 1, note: note.trim(), repeatWeeks }),
     onSuccess: onDone,
     onError: (e) => setError(e instanceof HttpError && e.code === "slot_taken" ? t("staff.toast.clash") : e instanceof HttpError && e.code === "invalid" ? t("staff.addInvalid") : t("book.errors.unavailable")),
   });
@@ -64,6 +67,12 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
               </Select>
             </Field>
           </div>
+          <Field>
+            <FieldLabel htmlFor="a-repeat">{t("staff.repeat.label")}</FieldLabel>
+            <Select id="a-repeat" value={repeatWeeks} onChange={(e) => setRepeatWeeks(Number(e.target.value))}>
+              {REPEAT_WEEKS.map((n) => <option key={n} value={n}>{n === 1 ? t("staff.repeat.once") : t("staff.repeat.weeks", { count: n, weekday: weekdays[weekdayOf(date)] ?? "" })}</option>)}
+            </Select>
+          </Field>
           <Field>
             <FieldLabel htmlFor="a-name">{t("book.form.name")}</FieldLabel>
             <Input id="a-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />

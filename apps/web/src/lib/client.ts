@@ -54,7 +54,8 @@ export const client = {
   admin: {
     me: () => call<{ ok: true; name: string }>("/api/admin/me"),
     day: (branch: string, date: string) => call<{ day: Booking[]; pending: Booking[]; history: Record<string, CustomerHistory> }>(`/api/admin/bookings?branch=${encodeURIComponent(branch)}&date=${date}`),
-    create: (body: Omit<BookingRequest, "phone" | "players"> & { phone: string; players: number }) => call<{ booking: Booking }>("/api/admin/bookings", { method: "POST", body }).then((r) => r.booking),
+    create: (body: Omit<BookingRequest, "phone" | "players"> & { phone: string; players: number; repeatWeeks: number }) => call<{ booking: Booking; created: number; skipped: string[] }>("/api/admin/bookings", { method: "POST", body }),
+    cancelSeries: (id: string) => call<{ booking: Booking; cancelled: number }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { status: "cancelled", series: true } }),
     report: (range: ReportRange, branch: string) => call<Report>(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}`),
     /** The period's bookings as a CSV file, fetched with the Telegram identity and saved by the browser. */
     reportCsv: async (range: ReportRange, branch: string): Promise<void> => {

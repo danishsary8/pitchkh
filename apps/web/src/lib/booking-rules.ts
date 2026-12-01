@@ -44,6 +44,8 @@ export interface Booking {
   createdAt: string;
   /** Staff marked that nobody came. Only on confirmed bookings that have started. */
   noShow: boolean;
+  /** Shared by every game of a weekly repeat booking; null for a one-off. */
+  seriesId: string | null;
 }
 
 /** One phone number however it was typed: "+855 12 345 678" and "012345678" match. */
@@ -138,7 +140,12 @@ export type BookingRequest = z.infer<typeof BookingRequest>;
 export const AdminBookingRequest = BookingRequest.extend({
   phone: z.union([phone, z.literal("")]).default(""),
   players: z.number().int().min(1).max(40).default(1),
+  /** 1 = just this date; 4 = this date and the same time for the next 3 weeks. */
+  repeatWeeks: z.number().int().refine((n) => (REPEAT_WEEKS as readonly number[]).includes(n)).default(1),
 });
+
+/** The weekly repeat lengths staff can choose. */
+export const REPEAT_WEEKS = [1, 4, 8, 12] as const;
 
 export type RuleError = "unknown_field" | "bad_date" | "past" | "outside_hours" | "not_aligned";
 

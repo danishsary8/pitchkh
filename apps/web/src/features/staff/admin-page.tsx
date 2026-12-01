@@ -84,6 +84,14 @@ function Board() {
     onError: (error) => toast.error(error instanceof HttpError && error.code === "slot_taken" ? t("staff.toast.clash") : t("book.errors.unavailable")),
   });
 
+  const series = useMutation({
+    mutationFn: (id: string) => client.admin.cancelSeries(id),
+    onSuccess: (r) => {
+      toast.success(t("staff.repeat.cancelled", { count: r.cancelled }));
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: () => toast.error(t("book.errors.unavailable")),
+  });
   const noShow = useMutation({
     mutationFn: ({ id, value }: { id: string; value: boolean }) => client.admin.setNoShow(id, value),
     onSuccess: (booking) => {
@@ -149,16 +157,19 @@ function Board() {
         </ul>
       </section>
 
-      <BookingSheet booking={opened} history={history} onClose={() => setOpenId(null)} onStatus={setBookingStatus} onNoShow={(id, value) => noShow.mutate({ id, value })} busy={status.isPending || noShow.isPending} />
+      <BookingSheet booking={opened} history={history} onClose={() => setOpenId(null)} onStatus={setBookingStatus} onNoShow={(id, value) => noShow.mutate({ id, value })} onCancelSeries={(id) => series.mutate(id)} busy={status.isPending || noShow.isPending || series.isPending} />
       {adding ? (
         <AddBookingSheet
           branch={branch}
           date={date}
           initial={adding}
           onClose={() => setAdding(null)}
-          onDone={(b) => {
+          onDone={({ booking, created, skipped }) => {
             setAdding(null);
-            toast.success(t("staff.toast.confirmed", { code: b.code }));
+            toast.success(created > 1 ? t("staff.repeat.saved", { count: created }) : t("staff.toast.confirmed", { code: booking.code }), {
+              description: skipped.length ? t("staff.repeat.skipped", { dates: skipped.map((d) => dates.day(d)).join(", ") }) : undefined,
+              duration: skipped.length ? 10_000 : undefined,
+            });
             void queryClient.invalidateQueries({ queryKey: ["admin"] });
           }}
         />

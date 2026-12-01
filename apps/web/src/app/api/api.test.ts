@@ -184,3 +184,26 @@ describe("no-show", () => {
     expect(list.history["097111222"]).toEqual({ visits: 0, noShows: 1 });
   });
 });
+
+describe("weekly repeat bookings", () => {
+  it("books the same slot each week, skips taken weeks, and cancels the rest together", async () => {
+    const { getStore } = await import("@/server/store");
+    const slot = { ...order, fieldId: "sen-sok-f3", startMin: 20 * 60, duration: 60 };
+    // Someone already holds week 3.
+    await getStore().create({ branch: "sen-sok", fieldId: "sen-sok-f3", date: addDays(tomorrow, 14), startMin: 1200, endMin: 1260, status: "confirmed", name: "X", phone: "", players: 1, note: "", priceUsd: 1, source: "admin", telegramUserId: null, telegramUsername: null });
+    expect((await adminCreate(request("/api/admin/bookings", { method: "POST", tg: staff, body: { ...slot, repeatWeeks: 3 } }))).status).toBe(400);
+    const res = await adminCreate(request("/api/admin/bookings", { method: "POST", tg: staff, body: { ...slot, repeatWeeks: 4 } }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.created).toBe(3);
+    expect(body.skipped).toEqual([addDays(tomorrow, 14)]);
+    expect(body.booking.seriesId).toBeTruthy();
+
+    // Cancel from week 2 on: weeks 2 and 4 go, week 1 stays.
+    const week2 = (await getStore().listDay("sen-sok", addDays(tomorrow, 7))).find((b) => b.seriesId === body.booking.seriesId);
+    const id = week2?.id ?? "";
+    const cancel = await setStatus(request(`/api/admin/bookings/${id}`, { method: "PATCH", tg: staff, body: { status: "cancelled", series: true } }), params({ id }));
+    expect((await cancel.json()).cancelled).toBe(2);
+    expect((await getStore().get(body.booking.id))?.status).toBe("confirmed");
+  });
+});

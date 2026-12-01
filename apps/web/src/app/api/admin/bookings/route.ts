@@ -1,4 +1,5 @@
-import { dateInPP } from "@pitchkh/shared";
+import { addDays, dateInPP } from "@pitchkh/shared";
+import { randomUUID } from "node:crypto";
 import { AdminBookingRequest, checkRules, priceFor, STAFF_GRACE_MIN } from "@/lib/booking-rules";
 import { BRANCHES, findBranch, findField } from "@/lib/branches";
 import { fail, json, log, readJson } from "@/server/http";
@@ -26,7 +27,10 @@ export async function GET(request: Request) {
   }
 }
 
-/** POST /api/admin/bookings: staff enter a walk-in or phone booking. It is confirmed straight away. */
+/**
+ * POST /api/admin/bookings: staff enter a walk-in or phone booking. It is confirmed straight away.
+ * With repeatWeeks > 1 the same pitch and time is booked every week; weeks already taken are skipped.
+ */
 export async function POST(request: Request) {
   const check = checkAdmin(request);
   if (!check.ok) return fail(check.reason === "not_admin" ? 403 : 401, check.reason);
@@ -39,14 +43,31 @@ export async function POST(request: Request) {
   const ruleError = checkRules(branch, req, new Date(), STAFF_GRACE_MIN);
   if (ruleError) return fail(400, ruleError);
   const endMin = req.startMin + req.duration;
-  try {
-    const booking = await getStore().create({
-      branch: branch.slug, fieldId: field.id, date: req.date, startMin: req.startMin, endMin, status: "confirmed",
+  const store = getStore();
+  const seriesId = req.repeatWeeks > 1 ? randomUUID() : null;
+  const make = (date: string) =>
+    store.create({
+      branch: branch.slug, fieldId: field.id, date, startMin: req.startMin, endMin, status: "confirmed",
       name: req.name, phone: req.phone, players: req.players, note: req.note, priceUsd: priceFor(field, req.startMin, endMin),
-      source: "admin", telegramUserId: null, telegramUsername: null,
+      source: "admin", telegramUserId: null, telegramUsername: null, seriesId,
     });
-    log("info", "admin_booking_created", { id: booking.id, by: check.user?.id ?? "local" });
-    return json({ booking }, 201);
+  try {
+    // The first date must be free, as before. Later weeks that are taken are skipped and reported.
+    const booking = await make(req.date);
+    const skipped: string[] = [];
+    let created = 1;
+    for (let week = 1; week < req.repeatWeeks; week++) {
+      const date = addDays(req.date, 7 * week);
+      try {
+        await make(date);
+        created++;
+      } catch (error) {
+        if (!(error instanceof SlotTakenError)) throw error;
+        skipped.push(date);
+      }
+    }
+    log("info", "admin_booking_created", { id: booking.id, weeks: req.repeatWeeks, created, skipped: skipped.length, by: check.user?.id ?? "local" });
+    return json({ booking, created, skipped }, 201);
   } catch (error) {
     if (error instanceof SlotTakenError) return fail(409, "slot_taken");
     log("error", "admin_booking_failed", { error: String(error) });

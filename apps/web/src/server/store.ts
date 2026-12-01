@@ -18,7 +18,7 @@ export class SlotTakenError extends Error {
   }
 }
 
-export type NewBooking = Omit<Booking, "id" | "code" | "createdAt" | "noShow">;
+export type NewBooking = Omit<Booking, "id" | "code" | "createdAt" | "noShow" | "seriesId"> & { seriesId?: string | null };
 
 export interface BookingStore {
   taken(branch: string, date: string): Promise<TakenSlot[]>;
@@ -36,6 +36,8 @@ export interface BookingStore {
   get(id: string): Promise<Booking | null>;
   setStatus(id: string, status: BookingStatus): Promise<Booking | null>;
   setNoShow(id: string, noShow: boolean): Promise<Booking | null>;
+  /** Cancels the games of a weekly series played on or after `fromDate`. Returns the ones it cancelled. */
+  cancelSeries(seriesId: string, fromDate: string): Promise<Booking[]>;
   /** Past record per phoneKey, for the phone numbers given. Missing keys have no history. */
   history(phones: string[], now?: Date): Promise<Record<string, CustomerHistory>>;
   ping(): Promise<void>;
@@ -56,7 +58,7 @@ function memoryStore(): BookingStore {
     async create(input) {
       const clash = [...rows.values()].some((b) => live(b) && b.fieldId === input.fieldId && b.date === input.date && overlaps(b, input));
       if (clash) throw new SlotTakenError();
-      const booking: Booking = { ...input, id: randomUUID(), code: bookingCode(), createdAt: new Date().toISOString(), noShow: false };
+      const booking: Booking = { ...input, id: randomUUID(), code: bookingCode(), createdAt: new Date().toISOString(), noShow: false, seriesId: input.seriesId ?? null };
       rows.set(booking.id, booking);
       return booking;
     },
@@ -100,6 +102,11 @@ function memoryStore(): BookingStore {
       const next = { ...booking, noShow };
       rows.set(id, next);
       return next;
+    },
+    async cancelSeries(seriesId, fromDate) {
+      const hit = [...rows.values()].filter((b) => b.seriesId === seriesId && b.date >= fromDate && b.status !== "cancelled");
+      for (const b of hit) rows.set(b.id, { ...b, status: "cancelled" });
+      return sort(hit.map((b) => ({ ...b, status: "cancelled" as const })));
     },
     async history(phones, now = new Date()) {
       const want = new Set(phones.map(phoneKey).filter(Boolean));
@@ -149,6 +156,8 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date)`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminded_at timestamptz`,
   `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS no_show boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS series_id uuid`,
+  `CREATE INDEX IF NOT EXISTS bookings_series ON bookings (series_id) WHERE series_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS bookings_customer ON bookings (telegram_user_id, date) WHERE telegram_user_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending'`,
 ];
@@ -175,9 +184,10 @@ const toBooking = (r: Row): Booking => ({
   telegramUsername: r.telegram_username ? String(r.telegram_username) : null,
   createdAt: new Date(String(r.created_at)).toISOString(),
   noShow: r.no_show === true,
+  seriesId: r.series_id ? String(r.series_id) : null,
 });
 
-const COLUMNS = `id, code, branch, field_id, date::text AS date, start_min, end_min, status, name, phone, players, note, price_usd, source, telegram_user_id, telegram_username, created_at, no_show`;
+const COLUMNS = `id, code, branch, field_id, date::text AS date, start_min, end_min, status, name, phone, players, note, price_usd, source, telegram_user_id, telegram_username, created_at, no_show, series_id`;
 
 const isOverlap = (error: unknown): boolean => (error as { code?: string })?.code === "23P01";
 const isDuplicateCode = (error: unknown): boolean => (error as { code?: string; constraint?: string })?.code === "23505";
@@ -206,9 +216,9 @@ function postgresStore(url: string): BookingStore {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const rows = await q(
-            `INSERT INTO bookings (id, code, branch, field_id, date, start_min, end_min, status, name, phone, players, note, price_usd, source, telegram_user_id, telegram_username)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING ${COLUMNS}`,
-            [randomUUID(), bookingCode(), input.branch, input.fieldId, input.date, input.startMin, input.endMin, input.status, input.name, input.phone, input.players, input.note, input.priceUsd, input.source, input.telegramUserId, input.telegramUsername],
+            `INSERT INTO bookings (id, code, branch, field_id, date, start_min, end_min, status, name, phone, players, note, price_usd, source, telegram_user_id, telegram_username, series_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING ${COLUMNS}`,
+            [randomUUID(), bookingCode(), input.branch, input.fieldId, input.date, input.startMin, input.endMin, input.status, input.name, input.phone, input.players, input.note, input.priceUsd, input.source, input.telegramUserId, input.telegramUsername, input.seriesId ?? null],
           );
           return toBooking(rows[0] as Row);
         } catch (error) {
@@ -255,6 +265,10 @@ function postgresStore(url: string): BookingStore {
     async setNoShow(id, noShow) {
       const rows = await q(`UPDATE bookings SET no_show = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`, [id, noShow]);
       return rows[0] ? toBooking(rows[0]) : null;
+    },
+    async cancelSeries(seriesId, fromDate) {
+      const rows = await q(`UPDATE bookings SET status = 'cancelled', updated_at = now() WHERE series_id = $1 AND date >= $2 AND status <> 'cancelled' RETURNING ${COLUMNS}`, [seriesId, fromDate]);
+      return rows.map(toBooking).sort((a, b) => a.date.localeCompare(b.date));
     },
     async history(phones, now = new Date()) {
       const keys = [...new Set(phones.map(phoneKey).filter(Boolean))];

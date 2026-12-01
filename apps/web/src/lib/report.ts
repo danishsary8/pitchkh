@@ -4,6 +4,7 @@ import type { Booking } from "./booking-rules";
 /**
  * Staff report maths. Pure, so the same code runs on the server and in tests.
  * Revenue counts confirmed bookings by the day they are played, Phnom Penh time.
+ * No-shows earn nothing (customers pay at the venue) and are counted on their own.
  */
 
 export const REPORT_RANGES = ["day", "week", "month", "6m", "year"] as const;
@@ -23,6 +24,7 @@ export interface ReportTotals {
   pending: number;
   cancelled: number;
   avgUsd: number;
+  noShows: number;
 }
 
 export interface Report {
@@ -63,8 +65,11 @@ export function rangeWindow(range: ReportRange, today: string): { from: string; 
   return { from, to: today, prevFrom, prevTo: addDays(from, -1), unit: "month" };
 }
 
+/** Confirmed and not marked as a no-show: the games that earn money. */
+const played = (b: Booking): boolean => b.status === "confirmed" && !b.noShow;
+
 function totals(rows: readonly Booking[]): ReportTotals {
-  const done = rows.filter((b) => b.status === "confirmed");
+  const done = rows.filter(played);
   const revenueUsd = round2(done.reduce((s, b) => s + b.priceUsd, 0));
   return {
     revenueUsd,
@@ -73,6 +78,7 @@ function totals(rows: readonly Booking[]): ReportTotals {
     pending: rows.filter((b) => b.status === "pending").length,
     cancelled: rows.filter((b) => b.status === "cancelled").length,
     avgUsd: done.length ? round2(revenueUsd / done.length) : 0,
+    noShows: rows.filter((b) => b.status === "confirmed" && b.noShow).length,
   };
 }
 
@@ -94,7 +100,7 @@ export function buildReport(range: ReportRange, branch: string, today: string, r
   const inBranch = rows.filter((b) => branch === "all" || b.branch === branch);
   const current = inBranch.filter((b) => b.date >= w.from && b.date <= w.to);
   const prev = inBranch.filter((b) => b.date >= w.prevFrom && b.date <= w.prevTo);
-  const done = current.filter((b) => b.status === "confirmed");
+  const done = current.filter(played);
 
   const keyOf = (b: Booking): string => (w.unit === "hour" ? String(Math.floor(b.startMin / 60)) : w.unit === "day" ? b.date : monthKey(b.date));
   const buckets = new Map(bucketKeys(w.unit, w.from, w.to).map((key) => [key, { key, revenueUsd: 0, bookings: 0 }]));

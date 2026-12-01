@@ -1,18 +1,19 @@
 "use client";
 
-import { Check, RotateCcw, X } from "lucide-react";
+import { Check, RotateCcw, UserX, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Price } from "@/components/common/price";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/dialog";
-import { type Booking, type BookingStatus, hhmm } from "@/lib/booking-rules";
+import { type Booking, type BookingStatus, type CustomerHistory, hhmm, isPast, phoneKey } from "@/lib/booking-rules";
 import { branchName, findBranch } from "@/lib/branches";
 import { useDates } from "@/lib/format";
 import { ContactButtons, STATUS_VARIANT } from "./contact-buttons";
+import { HistoryBadge } from "./customer-history";
 
 /** Everything about one booking, with the actions that fit its status. */
-export function BookingSheet({ booking, onClose, onStatus, busy }: { booking: Booking | null; onClose: () => void; onStatus: (id: string, s: BookingStatus) => void; busy: boolean }) {
+export function BookingSheet({ booking, history, onClose, onStatus, onNoShow, busy }: { booking: Booking | null; history: Record<string, CustomerHistory>; onClose: () => void; onStatus: (id: string, s: BookingStatus) => void; onNoShow: (id: string, noShow: boolean) => void; busy: boolean }) {
   const t = useTranslations();
   const locale = useLocale();
   const dates = useDates();
@@ -24,7 +25,8 @@ export function BookingSheet({ booking, onClose, onStatus, busy }: { booking: Bo
     onClose();
   };
   const rows: [string, React.ReactNode][] = [
-    [t("staff.detail.status"), <Badge key="s" variant={STATUS_VARIANT[booking.status]}>{t(`book.status.${booking.status}`)}</Badge>],
+    [t("staff.detail.status"), <span key="s" className="flex flex-wrap gap-1"><Badge variant={STATUS_VARIANT[booking.status]}>{t(`book.status.${booking.status}`)}</Badge>{booking.noShow ? <Badge variant="destructive">{t("staff.noShow.badge")}</Badge> : null}</span>],
+    [t("staff.detail.customer"), booking.phone ? <HistoryBadge key="h" history={history[phoneKey(booking.phone)]} /> : "—"],
     [t("staff.detail.place"), `${branch ? branchName(branch, locale) : booking.branch} · ${field ? `${field.name} (${field.format})` : booking.fieldId}`],
     [t("staff.detail.when"), <span key="w" className="font-num">{dates.day(booking.date, false)} · {hhmm(booking.startMin)}–{hhmm(booking.endMin)}</span>],
     [t("staff.detail.phone"), booking.phone || "—"],
@@ -57,6 +59,12 @@ export function BookingSheet({ booking, onClose, onStatus, busy }: { booking: Bo
         ) : (
           <Button variant="secondary" disabled={busy} onClick={() => act("confirmed")}><RotateCcw />{t("staff.restore")}</Button>
         )}
+        {booking.status === "confirmed" && isPast(booking.date, booking.startMin) ? (
+          <Button variant={booking.noShow ? "secondary" : "outline"} disabled={busy} onClick={() => { onNoShow(booking.id, !booking.noShow); onClose(); }}>
+            {booking.noShow ? <RotateCcw /> : <UserX />}
+            {booking.noShow ? t("staff.noShow.undo") : t("staff.noShow.mark")}
+          </Button>
+        ) : null}
         <ContactButtons booking={booking} />
       </div>
     </Sheet>

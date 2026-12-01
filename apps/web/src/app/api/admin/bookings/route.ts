@@ -7,7 +7,7 @@ import { checkAdmin } from "@/server/telegram";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/admin/bookings?branch=&date= → that day's bookings, plus every upcoming request still waiting. */
+/** GET /api/admin/bookings?branch=&date= → that day's bookings, every upcoming request still waiting, and each customer's past record by phoneKey. */
 export async function GET(request: Request) {
   const check = checkAdmin(request);
   if (!check.ok) return fail(check.reason === "not_admin" ? 403 : 401, check.reason);
@@ -18,7 +18,8 @@ export async function GET(request: Request) {
   try {
     const store = getStore();
     const [day, pending] = await Promise.all([store.listDay(branch.slug, date), store.listPending(dateInPP(new Date()))]);
-    return json({ branch: branch.slug, date, day, pending });
+    const history = await store.history([...day, ...pending].map((b) => b.phone));
+    return json({ branch: branch.slug, date, day, pending, history });
   } catch (error) {
     log("error", "admin_list_failed", { error: String(error) });
     return fail(503, "unavailable");

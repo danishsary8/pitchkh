@@ -32,3 +32,17 @@ describe("reminders (memory store)", () => {
     expect((await store.listByCustomer("7", "2030-01-01")).length).toBe(3);
   });
 });
+
+describe("customer history (memory store)", () => {
+  it("counts played games and no-shows per phone, however it was typed", async () => {
+    const { getStore } = await import("./store");
+    const store = getStore();
+    const base = { branch: "sen-sok", name: "B", players: 10, note: "", priceUsd: 10, source: "customer" as const, telegramUserId: null, telegramUsername: null, startMin: 600, endMin: 660 };
+    await store.create({ ...base, fieldId: "h1", date: "2020-01-01", phone: "+855 12 999 111", status: "confirmed" });
+    const ns = await store.create({ ...base, fieldId: "h2", date: "2020-01-02", phone: "012999111", status: "confirmed" });
+    await store.setNoShow(ns.id, true);
+    await store.create({ ...base, fieldId: "h3", date: "2020-01-03", phone: "012 999 111", status: "cancelled" });
+    await store.create({ ...base, fieldId: "h4", date: "2099-01-01", phone: "012999111", status: "confirmed" });
+    expect(await store.history(["012-999-111", ""])).toEqual({ "012999111": { visits: 1, noShows: 1 } });
+  });
+});

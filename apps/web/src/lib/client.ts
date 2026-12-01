@@ -1,6 +1,6 @@
 "use client";
 
-import type { Booking, BookingRequest, BookingStatus, TakenSlot } from "./booking-rules";
+import type { Booking, BookingRequest, BookingStatus, CustomerHistory, TakenSlot } from "./booking-rules";
 import type { Report, ReportRange } from "./report";
 import { telegramInitData } from "./telegram-webapp";
 
@@ -53,7 +53,7 @@ export const client = {
   },
   admin: {
     me: () => call<{ ok: true; name: string }>("/api/admin/me"),
-    day: (branch: string, date: string) => call<{ day: Booking[]; pending: Booking[] }>(`/api/admin/bookings?branch=${encodeURIComponent(branch)}&date=${date}`),
+    day: (branch: string, date: string) => call<{ day: Booking[]; pending: Booking[]; history: Record<string, CustomerHistory> }>(`/api/admin/bookings?branch=${encodeURIComponent(branch)}&date=${date}`),
     create: (body: Omit<BookingRequest, "phone" | "players"> & { phone: string; players: number }) => call<{ booking: Booking }>("/api/admin/bookings", { method: "POST", body }).then((r) => r.booking),
     report: (range: ReportRange, branch: string) => call<Report>(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}`),
     /** The period's bookings as a CSV file, fetched with the Telegram identity and saved by the browser. */
@@ -67,6 +67,7 @@ export const client = {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     },
+    setNoShow: (id: string, noShow: boolean) => call<{ booking: Booking }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { noShow } }).then((r) => r.booking),
     setStatus: (id: string, status: BookingStatus) => call<{ booking: Booking }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { status } }).then((r) => r.booking),
   },
 };

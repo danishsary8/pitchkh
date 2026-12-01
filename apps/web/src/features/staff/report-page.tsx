@@ -105,7 +105,7 @@ function ReportBody({ report }: { report: Report }) {
     <>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Kpi label={t("revenue")} value={money.usd(totals.revenueUsd)} sub={money.khr(totals.revenueUsd)} pct={change(totals.revenueUsd, previous.revenueUsd)} />
-        <Kpi label={t("bookings")} value={String(totals.bookings)} sub={t("waiting", { pending: totals.pending, cancelled: totals.cancelled })} pct={change(totals.bookings, previous.bookings)} />
+        <Kpi label={t("bookings")} value={String(totals.bookings)} sub={t("waiting", { pending: totals.pending, cancelled: totals.cancelled, noShows: totals.noShows })} pct={change(totals.bookings, previous.bookings)} />
         <Kpi label={t("hours")} value={String(totals.hours)} pct={change(totals.hours, previous.hours)} />
         <Kpi label={t("avg")} value={money.usd(totals.avgUsd)} pct={change(totals.avgUsd, previous.avgUsd)} />
       </div>

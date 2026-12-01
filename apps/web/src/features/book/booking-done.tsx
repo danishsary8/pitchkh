@@ -65,6 +65,11 @@ export function BookingDone({ branch, booking, onAgain }: { branch: Branch; book
       <div className="flex flex-col gap-2">
         <OwnerChatButton size="lg" variant="default" message={message} />
         <Button size="lg" variant="secondary" onClick={onAgain}>{t("book.done.again")}</Button>
+        {inTelegram ? (
+          <Button asChild variant="ghost">
+            <Link href="/my">{t("my.title")}</Link>
+          </Button>
+        ) : null}
         <Button asChild variant="ghost">
           <Link href="/">{t("book.branch.allBranches")}</Link>
         </Button>

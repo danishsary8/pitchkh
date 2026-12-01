@@ -25,6 +25,14 @@ export interface BookingStore {
   create(input: NewBooking): Promise<Booking>;
   listDay(branch: string, date: string): Promise<Booking[]>;
   listPending(fromDate: string): Promise<Booking[]>;
+  /** Every booking played from `from` to `to` (inclusive), all branches. For reports. */
+  listRange(from: string, to: string): Promise<Booking[]>;
+  /** A Telegram customer's bookings played on or after `fromDate`, soonest first. */
+  listByCustomer(telegramUserId: string, fromDate: string): Promise<Booking[]>;
+  /** Confirmed bookings on `date` starting in [fromMin, toMin) that have not had a reminder. */
+  dueReminders(date: string, fromMin: number, toMin: number): Promise<Booking[]>;
+  /** Marks a reminder sent. False if another run already claimed it. */
+  claimReminder(id: string): Promise<boolean>;
   get(id: string): Promise<Booking | null>;
   setStatus(id: string, status: BookingStatus): Promise<Booking | null>;
   ping(): Promise<void>;
@@ -35,6 +43,7 @@ export interface BookingStore {
 function memoryStore(): BookingStore {
   const g = globalThis as unknown as { __pitchkhBookings?: Map<string, Booking> };
   const rows = (g.__pitchkhBookings ??= new Map());
+  const reminded = new Set<string>();
   const live = (b: Booking): boolean => b.status !== "cancelled";
   const sort = (list: Booking[]): Booking[] => list.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
   return {
@@ -53,6 +62,20 @@ function memoryStore(): BookingStore {
     },
     async listPending(fromDate) {
       return sort([...rows.values()].filter((b) => b.status === "pending" && b.date >= fromDate));
+    },
+    async listRange(from, to) {
+      return sort([...rows.values()].filter((b) => b.date >= from && b.date <= to));
+    },
+    async listByCustomer(telegramUserId, fromDate) {
+      return sort([...rows.values()].filter((b) => b.telegramUserId === telegramUserId && b.date >= fromDate));
+    },
+    async dueReminders(date, fromMin, toMin) {
+      return sort([...rows.values()].filter((b) => b.status === "confirmed" && b.date === date && b.startMin >= fromMin && b.startMin < toMin && !reminded.has(b.id)));
+    },
+    async claimReminder(id) {
+      if (reminded.has(id)) return false;
+      reminded.add(id);
+      return true;
     },
     async get(id) {
       return rows.get(id) ?? null;
@@ -101,6 +124,9 @@ export const SCHEMA = [
     ) WHERE (status <> 'cancelled')
   )`,
   `CREATE INDEX IF NOT EXISTS bookings_branch_date ON bookings (branch, date)`,
+  `CREATE INDEX IF NOT EXISTS bookings_date ON bookings (date)`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS reminded_at timestamptz`,
+  `CREATE INDEX IF NOT EXISTS bookings_customer ON bookings (telegram_user_id, date) WHERE telegram_user_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending'`,
 ];
 
@@ -175,6 +201,19 @@ function postgresStore(url: string): BookingStore {
     },
     async listPending(fromDate) {
       return (await q(`SELECT ${COLUMNS} FROM bookings WHERE status = 'pending' AND date >= $1 ORDER BY date, start_min LIMIT 200`, [fromDate])).map(toBooking);
+    },
+    async listRange(from, to) {
+      return (await q(`SELECT ${COLUMNS} FROM bookings WHERE date BETWEEN $1 AND $2 ORDER BY date, start_min`, [from, to])).map(toBooking);
+    },
+    async listByCustomer(telegramUserId, fromDate) {
+      return (await q(`SELECT ${COLUMNS} FROM bookings WHERE telegram_user_id = $1 AND date >= $2 ORDER BY date, start_min LIMIT 50`, [telegramUserId, fromDate])).map(toBooking);
+    },
+    async dueReminders(date, fromMin, toMin) {
+      return (await q(`SELECT ${COLUMNS} FROM bookings WHERE status = 'confirmed' AND date = $1 AND start_min >= $2 AND start_min < $3 AND reminded_at IS NULL`, [date, fromMin, toMin])).map(toBooking);
+    },
+    async claimReminder(id) {
+      // The WHERE makes this atomic: two overlapping runs can't both send.
+      return (await q(`UPDATE bookings SET reminded_at = now() WHERE id = $1 AND reminded_at IS NULL RETURNING id`, [id])).length > 0;
     },
     async get(id) {
       const rows = await q(`SELECT ${COLUMNS} FROM bookings WHERE id = $1`, [id]);

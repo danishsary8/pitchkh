@@ -2,11 +2,12 @@
 
 import { addDays, dateInPP } from "@pitchkh/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lock, Plus, X } from "lucide-react";
+import { BarChart3, Check, Lock, Plus, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Link } from "@/components/common/link";
 import { Price } from "@/components/common/price";
 import { EmptyState, ErrorState } from "@/components/common/states";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,15 @@ import { DayGrid } from "./day-grid";
 
 /** Staff screen. Only opens for the Telegram accounts listed in ADMIN_TELEGRAM_IDS. */
 export function AdminPage() {
+  return (
+    <StaffGate>
+      <Board />
+    </StaffGate>
+  );
+}
+
+/** Shows its children only to staff; everyone else gets the locked screen. */
+export function StaffGate({ children }: { children: ReactNode }) {
   const t = useTranslations("staff");
   const me = useQuery({ queryKey: qk.adminMe, queryFn: client.admin.me, retry: false, staleTime: Infinity });
 
@@ -44,7 +54,7 @@ export function AdminPage() {
       </EmptyState>
     );
   }
-  return <Board />;
+  return children;
 }
 
 function Board() {
@@ -82,10 +92,18 @@ function Board() {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pt-4 lg:px-6 lg:pt-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="font-display text-3xl tracking-tight">{t("staff.title")}</h1>
-        <Button size="sm" onClick={() => setAdding({ fieldId: branch.fields[0]?.id ?? "", startMin: -1 })}>
-          <Plus />
-          {t("staff.add")}
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" asChild>
+            <Link href="/admin/report">
+              <BarChart3 />
+              {t("staff.reportLink")}
+            </Link>
+          </Button>
+          <Button size="sm" onClick={() => setAdding({ fieldId: branch.fields[0]?.id ?? "", startMin: -1 })}>
+            <Plus />
+            {t("staff.add")}
+          </Button>
+        </div>
       </div>
 
       <PendingList bookings={data.data?.pending ?? []} loading={data.isPending} onOpen={setOpenId} onStatus={setBookingStatus} busy={status.isPending} />

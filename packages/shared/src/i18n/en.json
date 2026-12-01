@@ -314,6 +314,51 @@
       "notConfigured": "The server isn't set up yet: TELEGRAM_BOT_TOKEN is missing.",
       "yourId": "Your Telegram ID:"
     },
-    "chatByPhone": "Chat by phone"
+    "chatByPhone": "Chat by phone",
+    "reportLink": "Report",
+    "report": {
+      "title": "Report",
+      "allBranches": "All branches",
+      "range": {
+        "day": "Today",
+        "week": "7 days",
+        "month": "30 days",
+        "6m": "6 months",
+        "year": "Year"
+      },
+      "revenue": "Revenue",
+      "bookings": "Bookings",
+      "hours": "Hours played",
+      "avg": "Average booking",
+      "vsBefore": "{pct}% vs before",
+      "noBefore": "Nothing to compare yet",
+      "chart": "Revenue over time",
+      "byBranch": "By branch",
+      "byPitch": "Top pitches",
+      "busiest": "Busiest start times",
+      "source": "Who booked",
+      "fromApp": "Customer app",
+      "fromStaff": "Staff",
+      "waiting": "{pending} waiting · {cancelled} cancelled",
+      "empty": "No confirmed bookings in this period yet.",
+      "csv": "Download CSV",
+      "csvFailed": "Couldn't download the file.",
+      "note": "Revenue counts confirmed bookings by the day they are played."
+    }
+  },
+  "my": {
+    "title": "My bookings",
+    "notInTelegram": "Open PitchKH from our Telegram bot to see your bookings here. Bookings made on the website are on your ticket and in Telegram chat with the owner.",
+    "emptyTitle": "No games coming up",
+    "emptyBody": "Your next booking will show up here.",
+    "book": "Book a pitch",
+    "earlier": "Earlier",
+    "today": "Today",
+    "directions": "Directions",
+    "cancel": "Cancel booking",
+    "confirmCancel": "Yes, cancel it",
+    "keep": "Keep it",
+    "cancelled": "{code} cancelled. The owner has been told.",
+    "tooLate": "This game has already started, so it can't be cancelled here."
   }
 }

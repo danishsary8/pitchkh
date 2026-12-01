@@ -8,7 +8,7 @@ import { checkAdmin } from "@/server/telegram";
 
 export const dynamic = "force-dynamic";
 
-const Body = z.union([z.object({ status: z.enum(BOOKING_STATUSES) }), z.object({ noShow: z.boolean() })]);
+const Body = z.union([z.object({ status: z.enum(BOOKING_STATUSES), series: z.boolean().optional() }), z.object({ noShow: z.boolean() })]);
 
 /** PATCH /api/admin/bookings/:id { status } → confirm, cancel, or put a cancelled booking back. { noShow } → mark or unmark a no-show. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +29,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!marked) return fail(404, "not_found");
       log("info", "booking_no_show", { id, noShow: marked.noShow, by: check.user?.id ?? "local" });
       return json({ booking: marked });
+    }
+    if (parsed.data.series && parsed.data.status === "cancelled" && before.seriesId) {
+      // This game and every later one in the weekly series.
+      const cancelled = await store.cancelSeries(before.seriesId, before.date);
+      log("info", "series_cancelled", { series: before.seriesId, count: cancelled.length, by: check.user?.id ?? "local" });
+      return json({ booking: { ...before, status: "cancelled" }, cancelled: cancelled.length });
     }
     if (before.status === parsed.data.status) return json({ booking: before });
     const booking = await store.setStatus(id, parsed.data.status);

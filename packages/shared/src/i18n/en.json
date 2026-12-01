@@ -357,6 +357,16 @@
       "undo": "Undo no-show",
       "marked": "{code} marked as a no-show",
       "unmarked": "{code}: no-show removed"
+    },
+    "repeat": {
+      "label": "Repeat",
+      "once": "Just this date",
+      "weeks": "Every {weekday} for {count} weeks",
+      "saved": "{count} weekly games saved",
+      "skipped": "Already taken, skipped: {dates}",
+      "badge": "Weekly",
+      "cancelAll": "Cancel this and later weeks",
+      "cancelled": "{count, plural, one {# game cancelled} other {# games cancelled}}"
     }
   },
   "my": {

@@ -21,6 +21,7 @@ const booking: Booking = {
   telegramUsername: null,
   createdAt: "2026-11-27T00:00:00.000Z",
   noShow: false,
+  seriesId: null,
 };
 
 type Sent = { chat_id: string; text: string; reply_markup?: { inline_keyboard: { text: string; url?: string }[][] } };

@@ -99,14 +99,6 @@ export function telegramInitData(): string {
   }
 }
 
-/** "Dara Sok (@dara)" for booking messages, or null outside Telegram. */
-export function telegramDisplayName(): string | null {
-  const user = getMiniApp()?.initDataUnsafe.user;
-  if (!user) return null;
-  const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
-  return user.username ? `${name} (@${user.username})` : name;
-}
-
 /**
  * Opens a t.me link. Inside Telegram it stays in the app (a plain link would
  * leave for the browser); returns false outside Telegram so the <a> handles it.

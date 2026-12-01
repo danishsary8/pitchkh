@@ -207,3 +207,20 @@ describe("weekly repeat bookings", () => {
     expect((await getStore().get(body.booking.id))?.status).toBe("confirmed");
   });
 });
+
+describe("POST /api/telegram/webhook", () => {
+  it("only accepts Telegram's secret and answers commands in private chats", async () => {
+    const { POST: hook } = await import("./telegram/webhook/route");
+    process.env.TELEGRAM_WEBHOOK_SECRET = "hook-secret";
+    const sent: { chat_id: string; text: string }[] = [];
+    globalThis.fetch = vi.fn(async (_: string, init?: { body?: string }) => (init?.body && sent.push(JSON.parse(init.body)), new Response("{}"))) as typeof fetch;
+    const update = (chatType: string, secret = "hook-secret") =>
+      hook(new Request("http://test/api/telegram/webhook", { method: "POST", headers: { "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify({ message: { text: "/help", chat: { id: 5, type: chatType }, from: { id: 5 } } }) }));
+    expect((await update("private", "wrong")).status).toBe(401);
+    expect((await update("group")).status).toBe(200);
+    expect(sent).toHaveLength(0);
+    expect((await update("private")).status).toBe(200);
+    expect(sent[0]?.chat_id).toBe("5");
+    expect(sent[0]?.text).toContain("PitchKH");
+  });
+});

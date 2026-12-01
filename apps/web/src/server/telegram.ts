@@ -59,7 +59,7 @@ function checked(request: Request, maxAgeSeconds: number, where: string): Telegr
   return null;
 }
 
-const botToken = (): string => (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
+export const botToken = (): string => (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
 
 /** The customer's Telegram identity, if the app was opened inside Telegram. Never required. */
 export function customerFromRequest(request: Request): TelegramUser | null {

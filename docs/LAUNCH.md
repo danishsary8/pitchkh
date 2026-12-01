@@ -43,7 +43,8 @@ Go to Vercel → project → Settings → Environment Variables (Production and 
 | `ADMIN_TELEGRAM_IDS` | your Telegram ID (step 5), plus any staff IDs, separated by commas |
 | `NEXT_PUBLIC_OWNER_TELEGRAM` | your Telegram username, without @ (for "Chat with us") |
 | `NEXT_PUBLIC_SITE_URL` | `https://pitchkh.vercel.app` (or your own domain later) |
-| `CRON_SECRET` | any long random text (for game reminders, step 8) |
+| `CRON_SECRET` | any long random text (for game reminders, step 8, and bot setup, step 9) |
+| `TELEGRAM_WEBHOOK_SECRET` | another long random text, letters and numbers only (for bot commands, step 9) |
 
 ### 4. Deploy
 Set the production branch to `main` (Settings → Environments → Production → Branch
@@ -79,6 +80,21 @@ day, so use a free scheduler such as cron-job.org:
 - Header `Authorization: Bearer <your CRON_SECRET>`
 
 Each booking is reminded once, however often it runs.
+
+### 9. Bot commands (optional)
+Lets people type commands to the bot. Customers: `/book`, `/mybookings`, `/help`.
+Staff also get `/today`, `/tomorrow`, `/pending` and `/report`. Staff commands answer only
+the IDs in `ADMIN_TELEGRAM_IDS`, and only in a private chat with the bot.
+
+After setting `TELEGRAM_WEBHOOK_SECRET` and `CRON_SECRET` and redeploying, run this once:
+
+```bash
+curl -X POST https://pitchkh.vercel.app/api/telegram/setup -H "Authorization: Bearer <your CRON_SECRET>"
+```
+
+Every line of the answer should say `true`. A `staff:<id>` line that fails usually means that
+person hasn't pressed Start in the bot yet; have them do it and run the command again.
+Run it again whenever you change `ADMIN_TELEGRAM_IDS`.
 
 ## Running it well
 

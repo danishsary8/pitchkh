@@ -83,3 +83,15 @@ describe("receipt", () => {
     expect(sent[0]?.text).toContain("Booking confirmed");
   });
 });
+
+describe("notifyReminder", () => {
+  it("sends one reminder with the game time to the customer", async () => {
+    process.env.TELEGRAM_BOT_TOKEN = "123:TEST";
+    const sent: Sent[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: { body: string }) => (sent.push(JSON.parse(init.body)), new Response("{}"))));
+    const { notifyReminder } = await import("./notify");
+    expect(await notifyReminder({ ...booking, status: "confirmed" })).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toContain("Game today at 18:00");
+  });
+});

@@ -16,3 +16,19 @@ describe("database schema", () => {
     expect(table).toMatch(/EXCLUDE USING gist \(\s*field_id WITH =, date WITH =, int4range\(start_min, end_min\) WITH &&\s*\) WHERE \(status <> 'cancelled'\)/);
   });
 });
+
+describe("reminders (memory store)", () => {
+  it("finds confirmed games in the window and claims each once", async () => {
+    const { getStore } = await import("./store");
+    const store = getStore();
+    const base = { branch: "sen-sok", date: "2030-01-01", name: "A", phone: "1", players: 10, note: "", priceUsd: 10, source: "customer" as const, telegramUserId: "7", telegramUsername: null };
+    const a = await store.create({ ...base, fieldId: "r1", startMin: 600, endMin: 660, status: "confirmed" });
+    await store.create({ ...base, fieldId: "r2", startMin: 600, endMin: 660, status: "pending" });
+    await store.create({ ...base, fieldId: "r3", startMin: 900, endMin: 960, status: "confirmed" });
+    expect((await store.dueReminders("2030-01-01", 500, 635)).map((b) => b.id)).toEqual([a.id]);
+    expect(await store.claimReminder(a.id)).toBe(true);
+    expect(await store.claimReminder(a.id)).toBe(false);
+    expect(await store.dueReminders("2030-01-01", 500, 635)).toEqual([]);
+    expect((await store.listByCustomer("7", "2030-01-01")).length).toBe(3);
+  });
+});

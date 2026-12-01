@@ -137,3 +137,35 @@ describe("GET /api/admin/report", () => {
     expect(await csv.text()).toMatch(/^code,date,start/);
   });
 });
+
+describe("My bookings", () => {
+  it("lists only the customer's own bookings and lets them cancel before kick-off", async () => {
+    const { GET: mine } = await import("./my/bookings/route");
+    const { DELETE: cancel } = await import("./my/bookings/[id]/route");
+    const res = await post({ ...order, fieldId: "sen-sok-f2" }, stranger);
+    expect(res.status).toBe(201);
+    expect((await mine(request("/api/my/bookings"))).status).toBe(401);
+    const list = (await (await mine(request("/api/my/bookings", { tg: stranger }))).json()).bookings;
+    expect(list).toHaveLength(1);
+    expect(list[0].telegramUserId).toBeUndefined();
+    expect((await (await mine(request("/api/my/bookings", { tg: staff }))).json()).bookings).toHaveLength(0);
+    const id = list[0].id as string;
+    expect((await cancel(request(`/api/my/bookings/${id}`, { method: "DELETE", tg: staff }), params({ id }))).status).toBe(404);
+    expect((await cancel(request(`/api/my/bookings/${id}`, { method: "DELETE", tg: stranger, ip: "10.9.9.9" }), params({ id }))).status).toBe(200);
+    expect((await (await mine(request("/api/my/bookings", { tg: stranger }))).json()).bookings[0].status).toBe("cancelled");
+  });
+});
+
+describe("GET /api/cron/reminders", () => {
+  it("needs the secret and reminds each booking only once", async () => {
+    const { GET: remind } = await import("./cron/reminders/route");
+    expect((await remind(request("/api/cron/reminders"))).status).toBe(401);
+    process.env.CRON_SECRET = "s3cret";
+    const auth = (r: Request) => (r.headers.set("authorization", "Bearer s3cret"), r);
+    expect((await remind(request("/api/cron/reminders"))).status).toBe(401);
+    const first = await (await remind(auth(request("/api/cron/reminders")))).json();
+    const second = await (await remind(auth(request("/api/cron/reminders")))).json();
+    expect(second.sent).toBe(0);
+    expect(first.sent).toBeGreaterThanOrEqual(0);
+  });
+});

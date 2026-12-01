@@ -30,6 +30,9 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   return data as T;
 }
 
+/** A customer's own booking, as the server shares it with them. */
+export type MyBooking = Omit<Booking, "telegramUserId" | "telegramUsername">;
+
 export interface CreatedBooking {
   code: string;
   status: BookingStatus;
@@ -44,6 +47,10 @@ export interface CreatedBooking {
 export const client = {
   taken: (branch: string, date: string) => call<{ taken: TakenSlot[] }>(`/api/branches/${encodeURIComponent(branch)}/taken?date=${date}`).then((r) => r.taken),
   book: (body: BookingRequest) => call<{ booking: CreatedBooking }>("/api/bookings", { method: "POST", body }).then((r) => r.booking),
+  my: {
+    list: () => call<{ bookings: MyBooking[] }>("/api/my/bookings").then((r) => r.bookings),
+    cancel: (id: string) => call<{ ok: true }>(`/api/my/bookings/${id}`, { method: "DELETE" }),
+  },
   admin: {
     me: () => call<{ ok: true; name: string }>("/api/admin/me"),
     day: (branch: string, date: string) => call<{ day: Booking[]; pending: Booking[] }>(`/api/admin/bookings?branch=${encodeURIComponent(branch)}&date=${date}`),

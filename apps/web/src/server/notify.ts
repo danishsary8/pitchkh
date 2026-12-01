@@ -101,3 +101,22 @@ export async function notifyCustomer(b: Booking): Promise<void> {
   const d = describe(b);
   await sendMessage(b.telegramUserId, [`❌ <b>Booking cancelled</b> ${b.code}`, `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`, `🗓 ${d.when}`, "Sorry! Tap below to pick another time."].join("\n"), [[{ text: "⚽ Book again", web_app: { url: `${siteUrl}/en/branch/${b.branch}` } }]]);
 }
+
+/** The game-day reminder, sent once about two hours before kick-off. */
+export async function notifyReminder(b: Booking): Promise<boolean> {
+  if (!b.telegramUserId) return false;
+  const d = describe(b);
+  const branch = findBranch(b.branch);
+  const text = [`⏰ <b>Game today at ${hhmm(b.startMin)}</b> ${b.code}`, `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`, `🗓 ${d.when}`, `💵 ${formatUsd(b.priceUsd)}, pay at the venue`, "Can't make it? Cancel in My bookings so another team can play."].join("\n");
+  const buttons: InlineButton[][] = [];
+  if (branch?.mapsUrl) buttons.push([{ text: "🗺 Directions", url: branch.mapsUrl }]);
+  buttons.push([{ text: "🎟 My bookings", web_app: { url: `${siteUrl}/en/my` } }]);
+  return (await sendMessage(b.telegramUserId, text, buttons)) || sendMessage(b.telegramUserId, text);
+}
+
+/** Tells staff that a customer cancelled from My bookings, so the slot is free again. */
+export async function notifyCustomerCancelled(b: Booking): Promise<void> {
+  const d = describe(b);
+  const text = [`↩️ <b>Customer cancelled</b> ${b.code}`, `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`, `🗓 ${d.when}`, `👤 ${escapeHtml(b.name)} · ${escapeHtml(b.phone)}`, "The pitch is free again."].join("\n");
+  await Promise.all([...adminIds()].map((id) => sendMessage(id, text)));
+}

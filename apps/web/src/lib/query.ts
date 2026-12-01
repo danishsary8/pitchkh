@@ -18,6 +18,7 @@ export function makeQueryClient(): QueryClient {
 export const qk = {
   taken: (branch: string, date: string) => ["taken", branch, date] as const,
   admin: (branch: string, date: string) => ["admin", branch, date] as const,
+  my: ["my", "bookings"] as const,
   adminMe: ["admin", "me"] as const,
   report: (range: string, branch: string) => ["admin", "report", range, branch] as const,
 };

@@ -43,6 +43,7 @@ Go to Vercel → project → Settings → Environment Variables (Production and 
 | `ADMIN_TELEGRAM_IDS` | your Telegram ID (step 5), plus any staff IDs, separated by commas |
 | `NEXT_PUBLIC_OWNER_TELEGRAM` | your Telegram username, without @ (for "Chat with us") |
 | `NEXT_PUBLIC_SITE_URL` | `https://pitchkh.vercel.app` (or your own domain later) |
+| `CRON_SECRET` | any long random text (for game reminders, step 8) |
 
 ### 4. Deploy
 Set the production branch to `main` (Settings → Environments → Production → Branch
@@ -69,6 +70,16 @@ Edit `apps/web/src/lib/branches.ts`: names, addresses, Google Maps links, openin
 pitches and prices. Replace the photos in `apps/web/public/assets/venues/`. Or send the
 details to Claude and ask it to do this.
 
+### 8. Game reminders (optional)
+Customers who booked in Telegram get a reminder about 2 hours before a confirmed game.
+Something has to call the app every 15 minutes. Vercel's free plan only runs jobs once a
+day, so use a free scheduler such as cron-job.org:
+- URL: `https://pitchkh.vercel.app/api/cron/reminders`
+- Every 15 minutes
+- Header `Authorization: Bearer <your CRON_SECRET>`
+
+Each booking is reminded once, however often it runs.
+
 ## Running it well
 
 - **Uptime:** add `https://pitchkh.vercel.app/api/health` to a free monitor such as
@@ -82,6 +93,8 @@ details to Claude and ask it to do this.
   previous one and choose "Promote to Production" (instant rollback).
 - **Secrets:** if the bot token leaks, send `/revoke` in @BotFather, then put the new token
   in Vercel and redeploy.
+- **Reports:** `/admin/report` (the Report button on the Bookings screen): revenue for today,
+  7 days, 30 days, 6 months or a year, per branch, with a CSV download.
 - **Staff changes:** edit `ADMIN_TELEGRAM_IDS` and redeploy.
 
 ## Local development

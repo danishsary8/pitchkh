@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Link } from "@/components/common/link";
 import { BackButton } from "./back-button";
+import { MyBookingsLink } from "./my-bookings-link";
 import { LocaleToggle, ThemeToggle } from "./controls";
 
 function Header() {
@@ -15,6 +16,7 @@ function Header() {
         <Link href="/" aria-label="PitchKH" className="mr-auto rounded-lg">
           <Wordmark />
         </Link>
+        <MyBookingsLink />
         <LocaleToggle />
         <ThemeToggle />
       </div>

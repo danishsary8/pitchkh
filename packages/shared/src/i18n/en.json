@@ -345,5 +345,20 @@
       "csvFailed": "Couldn't download the file.",
       "note": "Revenue counts confirmed bookings by the day they are played."
     }
+  },
+  "my": {
+    "title": "My bookings",
+    "notInTelegram": "Open PitchKH from our Telegram bot to see your bookings here. Bookings made on the website are on your ticket and in Telegram chat with the owner.",
+    "emptyTitle": "No games coming up",
+    "emptyBody": "Your next booking will show up here.",
+    "book": "Book a pitch",
+    "earlier": "Earlier",
+    "today": "Today",
+    "directions": "Directions",
+    "cancel": "Cancel booking",
+    "confirmCancel": "Yes, cancel it",
+    "keep": "Keep it",
+    "cancelled": "{code} cancelled. The owner has been told.",
+    "tooLate": "This game has already started, so it can't be cancelled here."
   }
 }

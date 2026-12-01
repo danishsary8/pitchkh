@@ -17,7 +17,8 @@ export interface TimeOption {
   freeCount: number;
 }
 
-export const pitchesFor = (branch: Branch, sport: Sport | null): Field[] => branch.fields.filter((f) => !sport || f.sport === sport);
+/** The pitches a customer can book, of one sport or all. Pitches the owner closed are left out. */
+export const pitchesFor = (branch: Branch, sport: Sport | null): Field[] => branch.fields.filter((f) => f.status === "active" && (!sport || f.sport === sport));
 
 /** The blocks a customer can still pick that day, with how many pitches are free in each. */
 export function timeOptions(branch: Branch, fields: readonly Field[], date: string, duration: number, taken: readonly TakenSlot[], now: Date = new Date()): TimeOption[] {
@@ -37,6 +38,10 @@ export function timeOptions(branch: Branch, fields: readonly Field[], date: stri
 export function pitchAvailability(fields: readonly Field[], taken: readonly TakenSlot[], start: number | null, duration: number, options: readonly TimeOption[]): Record<string, PitchAvailability> {
   const states: Record<string, PitchAvailability> = {};
   for (const f of fields) {
+    if (f.status !== "active") {
+      states[f.id] = "full";
+      continue;
+    }
     const free = start !== null ? isFieldFree(taken, f.id, start, start + duration) : options.some((o) => isFieldFree(taken, f.id, o.startMin, o.endMin));
     states[f.id] = free ? "free" : "full";
   }

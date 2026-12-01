@@ -6,7 +6,8 @@ import { useMemo, useReducer, useState } from "react";
 import { toast } from "sonner";
 import { nextStep, pitchAvailability, pitchesFor, timeOptions } from "@/lib/availability";
 import { bookableDates } from "@/lib/booking-rules";
-import { type Branch, findBranch } from "@/lib/branches";
+import type { Branch } from "@/lib/branches";
+import { useBranch } from "@/lib/use-branches";
 import { useErrorMessage } from "@/components/common/states";
 import { client, type CreatedBooking } from "@/lib/client";
 import { qk } from "@/lib/query";
@@ -28,7 +29,8 @@ const REFRESH_MS = 30_000;
  */
 export function BranchBooking({ slug }: { slug: string }) {
   // The page only renders this for a known slug (it 404s otherwise).
-  const branch = findBranch(slug) as Branch;
+  const live = useBranch(slug);
+  const branch = live.branch as Branch;
   const t = useTranslations();
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
@@ -89,7 +91,7 @@ export function BranchBooking({ slug }: { slug: string }) {
             options={options}
             value={start}
             onChange={(s) => dispatch({ type: "start", start: s })}
-            status={taken.status}
+            status={live.ready ? taken.status : "pending"}
             error={taken.error}
             onRetry={() => void taken.refetch()}
           />

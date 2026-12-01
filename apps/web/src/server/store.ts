@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { randomUUID } from "node:crypto";
+import type { AllSettings, BranchSettings } from "@/lib/branch-settings";
 import { bookingCode, type CustomerHistory, isPast, overlaps, phoneKey, type Booking, type BookingStatus, type TakenSlot } from "@/lib/booking-rules";
 
 /**
@@ -40,6 +41,9 @@ export interface BookingStore {
   cancelSeries(seriesId: string, fromDate: string): Promise<Booking[]>;
   /** Past record per phoneKey, for the phone numbers given. Missing keys have no history. */
   history(phones: string[], now?: Date): Promise<Record<string, CustomerHistory>>;
+  /** The owner's saved branch settings (see lib/branch-settings.ts). */
+  getSettings(): Promise<AllSettings>;
+  saveSettings(slug: string, settings: BranchSettings): Promise<void>;
   ping(): Promise<void>;
 }
 
@@ -49,6 +53,8 @@ function memoryStore(): BookingStore {
   const g = globalThis as unknown as { __pitchkhBookings?: Map<string, Booking> };
   const rows = (g.__pitchkhBookings ??= new Map());
   const reminded = new Set<string>();
+  const gs = globalThis as unknown as { __pitchkhSettings?: AllSettings };
+  const settings = (gs.__pitchkhSettings ??= {});
   const live = (b: Booking): boolean => b.status !== "cancelled";
   const sort = (list: Booking[]): Booking[] => list.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
   return {
@@ -120,6 +126,12 @@ function memoryStore(): BookingStore {
       }
       return out;
     },
+    async getSettings() {
+      return structuredClone(settings);
+    },
+    async saveSettings(slug, value) {
+      settings[slug] = structuredClone(value);
+    },
     async ping() {},
   };
 }
@@ -160,6 +172,11 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS bookings_series ON bookings (series_id) WHERE series_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS bookings_customer ON bookings (telegram_user_id, date) WHERE telegram_user_id IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending'`,
+  `CREATE TABLE IF NOT EXISTS branch_settings (
+    slug text PRIMARY KEY,
+    data jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
 ];
 
 type Row = Record<string, unknown>;
@@ -282,6 +299,13 @@ function postgresStore(url: string): BookingStore {
         [keys, now.toISOString()],
       );
       return Object.fromEntries(rows.map((r) => [String(r.key), { visits: Number(r.visits), noShows: Number(r.no_shows) }]));
+    },
+    async getSettings() {
+      const rows = await q(`SELECT slug, data FROM branch_settings`);
+      return Object.fromEntries(rows.map((r) => [String(r.slug), r.data as BranchSettings]));
+    },
+    async saveSettings(slug, value) {
+      await q(`INSERT INTO branch_settings (slug, data) VALUES ($1, $2) ON CONFLICT (slug) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`, [slug, JSON.stringify(value)]);
     },
     async ping() {
       await q(`SELECT 1`);

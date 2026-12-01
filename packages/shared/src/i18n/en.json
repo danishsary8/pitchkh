@@ -367,6 +367,30 @@
       "badge": "Weekly",
       "cancelAll": "Cancel this and later weeks",
       "cancelled": "{count, plural, one {# game cancelled} other {# games cancelled}}"
+    },
+    "settings": {
+      "title": "Settings",
+      "intro": "Opening hours, prices and which pitches are open. Changes are live for customers straight away.",
+      "hours": "Opening hours",
+      "open": "Opens",
+      "close": "Closes",
+      "midnight": "Midnight",
+      "hoursNote": "Every day, Phnom Penh time. Bookings already made outside the new hours stay.",
+      "pitches": "Pitches and prices",
+      "peakNote": "Price per hour. Peak is {from}–{to}.",
+      "normal": "Normal",
+      "peak": "Peak",
+      "isOpen": "Open",
+      "isClosed": "Closed",
+      "openToggle": "{pitch} open for booking",
+      "pricesNote": "New prices apply to new bookings. A closed pitch can't be booked; its existing bookings stay.",
+      "save": "Save changes",
+      "reset": "Undo changes",
+      "saved": "Settings saved. Customers see them now.",
+      "failed": "Couldn't save. Check your connection and try again.",
+      "invalid": "Some values aren't valid. Prices must be 0–1000, in steps of 0.50.",
+      "errorHours": "The branch must be open for at least an hour.",
+      "errorPeak": "The peak price can't be lower than the normal price."
     }
   },
   "my": {

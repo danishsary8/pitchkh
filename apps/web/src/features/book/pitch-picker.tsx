@@ -84,7 +84,8 @@ export function PitchPicker({ branch, sport, onSport, states, value, onChange, s
 
 function PitchOption({ field, state, selected, onSelect, start, duration }: { field: Field; state: PitchAvailability; selected: boolean; onSelect: () => void; start: number | null; duration: number }) {
   const t = useTranslations();
-  const full = state === "full";
+  const closed = field.status !== "active";
+  const full = closed || state === "full";
   const price = start !== null ? formatUsd(priceFor(field, start, start + duration)) : t("book.home.from", { price: formatUsd(field.pricePerHourUsd) });
   return (
     <button
@@ -103,7 +104,7 @@ function PitchOption({ field, state, selected, onSelect, start, duration }: { fi
           <SportIcon sport={field.sport} className="size-4.5" />
         </span>
         <span className={cn("rounded-full px-2 py-0.5 text-[0.7rem] font-bold", full ? "bg-muted text-muted-foreground" : "bg-primary/12 text-primary")}>
-          {full ? t("pitchMap.state.full") : t("pitchMap.state.free")}
+          {closed ? t("pitchMap.state.closed") : full ? t("pitchMap.state.full") : t("pitchMap.state.free")}
         </span>
       </span>
       <span className="flex flex-col">

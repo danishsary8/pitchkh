@@ -4,6 +4,7 @@ import { signInitData } from "@/test/telegram";
 
 // Route handlers schedule bot messages with `after`, which needs a live request; run them inline.
 vi.mock("next/server", async (load) => ({ ...(await load<typeof import("next/server")>()), after: (task: () => unknown) => void task() }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const TOKEN = "123:TEST";
 process.env.TELEGRAM_BOT_TOKEN = TOKEN;
@@ -222,5 +223,31 @@ describe("POST /api/telegram/webhook", () => {
     expect((await update("private")).status).toBe(200);
     expect(sent[0]?.chat_id).toBe("5");
     expect(sent[0]?.text).toContain("PitchKH");
+  });
+});
+
+describe("owner settings", () => {
+  it("staff save hours, prices and closed pitches; bookings follow them at once", async () => {
+    const { PUT: save } = await import("./admin/settings/[slug]/route");
+    const { GET: list } = await import("./branches/route");
+    const { getStore } = await import("@/server/store");
+    (globalThis as { __pitchkhSettings?: Record<string, unknown> }).__pitchkhSettings = undefined;
+    const put = (body: unknown, tg = staff) => save(request("/api/admin/settings/sen-sok", { method: "PUT", tg, body }), params({ slug: "sen-sok" }));
+    const current = (await (await list()).json()).settings["sen-sok"];
+    try {
+      const next = { ...current, fields: { ...current.fields, "sen-sok-f1": { price: 60, peak: 80, active: true }, "sen-sok-f2": { ...current.fields["sen-sok-f2"], active: false } } };
+      expect((await put(next, stranger)).status).toBe(403);
+      expect((await put({ ...next, close: next.open })).status).toBe(400);
+      expect((await put({ ...next, fields: { nope: { price: 1, peak: 1, active: true } } })).status).toBe(400);
+      expect((await put(next)).status).toBe(200);
+      expect((await (await list()).json()).settings["sen-sok"].fields["sen-sok-f1"].price).toBe(60);
+
+      // A 90-minute game from 18:00 is all peak: 1.5 × $80.
+      const ok = await post({ ...order, fieldId: "sen-sok-f1", date: addDays(tomorrow, 2) });
+      expect((await ok.json()).booking.priceUsd).toBe(120);
+      expect((await (await post({ ...order, fieldId: "sen-sok-f2", date: addDays(tomorrow, 2) })).json()).error).toBe("unknown_field");
+    } finally {
+      await getStore().saveSettings("sen-sok", current);
+    }
   });
 });

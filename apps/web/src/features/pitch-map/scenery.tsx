@@ -20,8 +20,17 @@ function distance(px: number, py: number, r: FieldLayout): number {
   return Math.hypot(dx, dy);
 }
 
-/** Small deterministic wobble so trees don't stand on a perfect grid. */
-const wobble = (i: number): number => ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 1.4;
+/**
+ * Small deterministic wobble (-1.4 to 1.4) so trees don't stand on a perfect grid.
+ * Integer maths, not Math.sin: the server and the browser must draw identical
+ * numbers, or React reports a hydration mismatch.
+ */
+export const wobble = (i: number): number => {
+  let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return Math.round(((h >>> 0) / 0x100000000 - 0.5) * 280) / 100;
+};
 
 /** Trees on every free patch of ground: anywhere a canopy fits clear of pitches and their borders. */
 export function treeSpots(pitches: readonly Pitch[], width: number, height: number): { x: number; y: number; r: number }[] {
@@ -33,7 +42,7 @@ export function treeSpots(pitches: readonly Pitch[], width: number, height: numb
       i += 1;
       const tx = x + wobble(i);
       const ty = y + wobble(i + 7);
-      const r = TREE_R * (0.8 + Math.abs(wobble(i + 3)) / 3);
+      const r = Math.round(TREE_R * (0.8 + Math.abs(wobble(i + 3)) / 3) * 100) / 100;
       if (blocked.every((b) => distance(tx, ty, b) > r)) spots.push({ x: tx, y: ty, r });
     }
   }

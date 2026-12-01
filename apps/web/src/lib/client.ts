@@ -1,6 +1,7 @@
 "use client";
 
 import type { Booking, BookingRequest, BookingStatus, CustomerHistory, TakenSlot } from "./booking-rules";
+import type { AllSettings, BranchSettings } from "./branch-settings";
 import type { Report, ReportRange } from "./report";
 import { telegramInitData } from "./telegram-webapp";
 
@@ -47,6 +48,7 @@ export interface CreatedBooking {
 export const client = {
   taken: (branch: string, date: string) => call<{ taken: TakenSlot[] }>(`/api/branches/${encodeURIComponent(branch)}/taken?date=${date}`).then((r) => r.taken),
   book: (body: BookingRequest) => call<{ booking: CreatedBooking }>("/api/bookings", { method: "POST", body }).then((r) => r.booking),
+  settings: () => call<{ settings: AllSettings }>("/api/branches").then((r) => r.settings),
   my: {
     list: () => call<{ bookings: MyBooking[] }>("/api/my/bookings").then((r) => r.bookings),
     cancel: (id: string) => call<{ ok: true }>(`/api/my/bookings/${id}`, { method: "DELETE" }),
@@ -56,6 +58,7 @@ export const client = {
     day: (branch: string, date: string) => call<{ day: Booking[]; pending: Booking[]; history: Record<string, CustomerHistory> }>(`/api/admin/bookings?branch=${encodeURIComponent(branch)}&date=${date}`),
     create: (body: Omit<BookingRequest, "phone" | "players"> & { phone: string; players: number; repeatWeeks: number }) => call<{ booking: Booking; created: number; skipped: string[] }>("/api/admin/bookings", { method: "POST", body }),
     cancelSeries: (id: string) => call<{ booking: Booking; cancelled: number }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { status: "cancelled", series: true } }),
+    saveSettings: (slug: string, settings: BranchSettings) => call<{ settings: BranchSettings }>(`/api/admin/settings/${encodeURIComponent(slug)}`, { method: "PUT", body: settings }).then((r) => r.settings),
     report: (range: ReportRange, branch: string) => call<Report>(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}`),
     /** The period's bookings as a CSV file, fetched with the Telegram identity and saved by the browser. */
     reportCsv: async (range: ReportRange, branch: string): Promise<void> => {

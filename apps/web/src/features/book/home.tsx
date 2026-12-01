@@ -5,7 +5,8 @@ import Image from "next/image";
 import { KramaStrip, SportIcon } from "@/components/brand/pitch-art";
 import { Link } from "@/components/common/link";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { BRANCHES, branchName, branchSports } from "@/lib/branches";
+import { branchName, branchSports } from "@/lib/branches";
+import { liveBranchList } from "@/server/branches";
 import { OpenBadge } from "./open-badge";
 
 /**
@@ -15,6 +16,7 @@ import { OpenBadge } from "./open-badge";
 export async function HomePage() {
   const t = await getTranslations();
   const locale = await getLocale();
+  const branches = await liveBranchList();
   return (
     <>
       <section aria-labelledby="home-title" className="relative isolate overflow-hidden bg-[#0c1f1a] text-white">
@@ -43,8 +45,9 @@ export async function HomePage() {
       <section aria-labelledby="branches-title" className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pt-8 lg:px-6 lg:pt-12">
         <h2 id="branches-title" className="text-2xl font-bold tracking-tight">{t("book.home.branches")}</h2>
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {BRANCHES.map((branch, index) => {
-            const from = Math.min(...branch.fields.map((f) => f.pricePerHourUsd));
+          {branches.map((branch, index) => {
+            const open = branch.fields.filter((f) => f.status === "active");
+            const from = Math.min(...(open.length ? open : branch.fields).map((f) => f.pricePerHourUsd));
             return (
               <li key={branch.slug}>
                 <Link

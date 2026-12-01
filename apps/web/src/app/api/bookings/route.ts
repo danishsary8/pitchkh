@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { BookingRequest, checkRules, priceFor } from "@/lib/booking-rules";
-import { findBranch, findField } from "@/lib/branches";
+import { findField } from "@/lib/branches";
+import { liveBranch } from "@/server/branches";
 import { fail, json, log, rateLimited, readJson } from "@/server/http";
 import { notifyNewBooking } from "@/server/notify";
 import { getStore, SlotTakenError } from "@/server/store";
@@ -14,7 +15,13 @@ export async function POST(request: Request) {
   const parsed = BookingRequest.safeParse(await readJson(request));
   if (!parsed.success) return fail(400, "invalid", { fields: parsed.error.issues.map((i) => i.path.join(".")) });
   const req = parsed.data;
-  const branch = findBranch(req.branch);
+  let branch;
+  try {
+    branch = await liveBranch(req.branch);
+  } catch (error) {
+    log("error", "settings_failed", { error: String(error) });
+    return fail(503, "unavailable");
+  }
   if (!branch) return fail(400, "unknown_branch");
   const ruleError = checkRules(branch, req);
   if (ruleError) return fail(400, ruleError);

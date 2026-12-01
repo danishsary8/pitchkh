@@ -2,7 +2,7 @@
 
 import { addDays, dateInPP } from "@pitchkh/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Check, Lock, Plus, X } from "lucide-react";
+import { BarChart3, Check, Lock, Plus, Settings, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type Booking, type BookingStatus, type CustomerHistory, hhmm, phoneKey } from "@/lib/booking-rules";
 import { BRANCHES, branchName, findBranch } from "@/lib/branches";
+import { useBranches } from "@/lib/use-branches";
 import { client, HttpError } from "@/lib/client";
 import { useDates } from "@/lib/format";
 import { qk } from "@/lib/query";
@@ -71,7 +72,8 @@ function Board() {
   const [date, setDate] = useState(() => (days.includes(params.get("date") ?? "") ? (params.get("date") as string) : today));
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ fieldId: string; startMin: number } | null>(null);
-  const branch = findBranch(branchSlug) ?? BRANCHES[0];
+  const { branches } = useBranches();
+  const branch = branches.find((b) => b.slug === branchSlug) ?? branches[0];
 
   const data = useQuery({ queryKey: qk.admin(branchSlug, date), queryFn: () => client.admin.day(branchSlug, date), refetchInterval: 20_000 });
 
@@ -112,6 +114,12 @@ function Board() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="font-display text-3xl tracking-tight">{t("staff.title")}</h1>
         <div className="flex gap-2">
+          <Button size="sm" variant="secondary" asChild>
+            <Link href="/admin/settings" aria-label={t("staff.settings.title")}>
+              <Settings />
+              <span className="max-sm:sr-only">{t("staff.settings.title")}</span>
+            </Link>
+          </Button>
           <Button size="sm" variant="secondary" asChild>
             <Link href="/admin/report">
               <BarChart3 />

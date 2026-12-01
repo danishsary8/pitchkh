@@ -2,6 +2,7 @@ import { addDays, dateInPP } from "@pitchkh/shared";
 import { randomUUID } from "node:crypto";
 import { AdminBookingRequest, checkRules, priceFor, STAFF_GRACE_MIN } from "@/lib/booking-rules";
 import { BRANCHES, findBranch, findField } from "@/lib/branches";
+import { liveBranch } from "@/server/branches";
 import { fail, json, log, readJson } from "@/server/http";
 import { getStore, SlotTakenError } from "@/server/store";
 import { checkAdmin } from "@/server/telegram";
@@ -37,7 +38,13 @@ export async function POST(request: Request) {
   const parsed = AdminBookingRequest.safeParse(await readJson(request));
   if (!parsed.success) return fail(400, "invalid", { fields: parsed.error.issues.map((i) => i.path.join(".")) });
   const req = parsed.data;
-  const branch = findBranch(req.branch);
+  let branch;
+  try {
+    branch = await liveBranch(req.branch);
+  } catch (error) {
+    log("error", "settings_failed", { error: String(error) });
+    return fail(503, "unavailable");
+  }
   const field = branch ? findField(branch, req.fieldId) : undefined;
   if (!branch || !field) return fail(400, "unknown_field");
   const ruleError = checkRules(branch, req, new Date(), STAFF_GRACE_MIN);

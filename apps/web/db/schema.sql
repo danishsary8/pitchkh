@@ -37,3 +37,11 @@ CREATE INDEX IF NOT EXISTS bookings_series ON bookings (series_id) WHERE series_
 CREATE INDEX IF NOT EXISTS bookings_customer ON bookings (telegram_user_id, date) WHERE telegram_user_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS bookings_pending ON bookings (date) WHERE status = 'pending';
+
+-- The owner's changes from the Settings screen: hours, prices, pitches open or closed.
+-- One row per branch. Anything not in it comes from apps/web/src/lib/branches.ts.
+CREATE TABLE IF NOT EXISTS branch_settings (
+  slug text PRIMARY KEY,
+  data jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

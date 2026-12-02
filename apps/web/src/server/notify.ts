@@ -102,6 +102,22 @@ export async function notifyCustomer(b: Booking): Promise<void> {
   await sendMessage(b.telegramUserId, [`❌ <b>Booking cancelled</b> ${b.code}`, `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`, `🗓 ${d.when}`, "Sorry! Tap below to pick another time."].join("\n"), [[{ text: "⚽ Book again", web_app: { url: `${siteUrl}/en/branch/${b.branch}` } }]]);
 }
 
+/** Tells the customer (if they booked from Telegram) that the request reached staff and is waiting for confirmation. */
+export async function notifyRequestReceived(b: Booking): Promise<void> {
+  if (!b.telegramUserId || b.source !== "customer") return;
+  const d = describe(b);
+  const text = [
+    `📨 <b>Booking request sent</b> ${b.code}`,
+    `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`,
+    `🗓 ${d.when}`,
+    `💵 ${formatUsd(b.priceUsd)}, pay at the venue`,
+    "",
+    "Our staff got your request. We'll message you here as soon as it's confirmed.",
+  ].join("\n");
+  const buttons: InlineButton[][] = [[{ text: "🎟 My bookings", web_app: { url: `${siteUrl}/en/my` } }]];
+  if (!(await sendMessage(b.telegramUserId, text, buttons))) await sendMessage(b.telegramUserId, text);
+}
+
 /** The game-day reminder, sent once about two hours before kick-off. */
 export async function notifyReminder(b: Booking): Promise<boolean> {
   if (!b.telegramUserId) return false;

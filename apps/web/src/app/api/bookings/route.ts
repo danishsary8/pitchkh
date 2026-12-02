@@ -3,7 +3,7 @@ import { BookingRequest, checkRules, priceFor } from "@/lib/booking-rules";
 import { findField } from "@/lib/branches";
 import { liveBranch } from "@/server/branches";
 import { fail, json, log, rateLimited, readJson } from "@/server/http";
-import { notifyNewBooking } from "@/server/notify";
+import { notifyNewBooking, notifyRequestReceived } from "@/server/notify";
 import { getStore, SlotTakenError } from "@/server/store";
 import { customerFromRequest } from "@/server/telegram";
 
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       telegramUsername: tg?.username ?? null,
     });
     log("info", "booking_created", { id: booking.id, code: booking.code, branch: booking.branch, field: booking.fieldId, date: booking.date, telegram: !!tg });
-    after(() => notifyNewBooking(booking));
+    after(() => Promise.all([notifyNewBooking(booking), notifyRequestReceived(booking)]));
     return json({ booking: { code: booking.code, status: booking.status, branch: booking.branch, fieldId: booking.fieldId, date: booking.date, startMin: booking.startMin, endMin: booking.endMin, priceUsd: booking.priceUsd } }, 201);
   } catch (error) {
     if (error instanceof SlotTakenError) return fail(409, "slot_taken");

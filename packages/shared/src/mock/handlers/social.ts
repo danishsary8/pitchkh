@@ -31,7 +31,8 @@ export function registerSocialRoutes(server: MockServer): void {
     const user = ctx.requireUser();
     const { venueId } = parse(s.StartConversationDto, ctx.body);
     const venue = getVenue(ctx.db, venueId);
-    let thread = ctx.db.conversations.find((c) => c.kind === "venue" && c.title === venue.name && c.participantIds.includes(user.id));
+    if (venue.ownerId === user.id) throw new ApiError(409, "conflict", "You cannot start a conversation with your own venue.");
+    let thread = ctx.db.conversations.find((c) => c.kind === "venue" && c.participantIds.includes(user.id) && c.participantIds.includes(venue.ownerId));
     if (!thread) {
       thread = { id: ctx.newId(), kind: "venue", title: venue.name, matchRequestId: null, participantIds: [user.id, venue.ownerId], readAt: { [user.id]: ctx.nowIso }, createdAt: ctx.nowIso };
       ctx.db.conversations.push(thread);

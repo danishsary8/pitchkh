@@ -131,7 +131,7 @@ export function BookingForm({ open, onOpenChange, branch, field, date, start, du
             </Field>
           </div>
           {errors.phone ? <FieldError id="b-phone-error">{t(ERROR_KEY.phone)}</FieldError> : null}
-          {errors.players ? <FieldError id="b-players-error">{t(ERROR_KEY.players)}</FieldError> : null}
+          {errors.players ? <FieldError id="b-players-error">{t(ERROR_KEY.players, { max: field.maxPlayers })}</FieldError> : null}
           <Field>
             <FieldLabel htmlFor="b-note">
               {t("book.form.note")} <span className="font-normal text-muted-foreground">({t("common.optional")})</span>

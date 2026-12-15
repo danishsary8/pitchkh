@@ -15,8 +15,17 @@ const authorized = (request: Request): boolean => {
 };
 
 async function call(method: string, body: unknown): Promise<{ ok: boolean; description?: string }> {
-  const res = await fetch(`https://api.telegram.org/bot${botToken()}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
-  return (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; description?: string };
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken()}/${method}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; description?: string };
+  } catch (error) {
+    return { ok: false, description: String(error) };
+  }
 }
 
 /**

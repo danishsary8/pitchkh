@@ -34,6 +34,10 @@ export function rateLimited(request: Request, key: string, max: number, windowMs
   const id = `${key}:${ip}`;
   const now = Date.now();
   const recent = (hits.get(id) ?? []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    hits.set(id, recent);
+    return true;
+  }
   recent.push(now);
   hits.set(id, recent);
   if (hits.size > 5000) {
@@ -45,7 +49,7 @@ export function rateLimited(request: Request, key: string, max: number, windowMs
       if (oldest !== undefined) hits.delete(oldest);
     }
   }
-  return recent.length > max;
+  return false;
 }
 
 /** One line of JSON per event, searchable in Vercel's logs. */

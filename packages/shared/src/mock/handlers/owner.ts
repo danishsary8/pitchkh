@@ -15,11 +15,11 @@ const OWNER = ["owner", "admin"] as const;
 /** Revenue counts bookings that were actually paid for or played. */
 export const earns = (b: Booking): boolean => b.status === "confirmed" || b.status === "completed";
 
-export function dayPoints(bookings: readonly Booking[], today: string, days: number): OwnerEarnings["byDay"] {
+export function dayPoints(bookings: readonly Booking[], today: string, days: number, field: "subtotalUsd" | "totalUsd" = "subtotalUsd"): OwnerEarnings["byDay"] {
   return Array.from({ length: days }, (_, i) => {
     const date = addDays(today, i - days + 1);
     const rows = bookings.filter((b) => b.date === date && earns(b));
-    return { date, bookings: rows.length, revenueUsd: round2(rows.reduce((sum, b) => sum + b.price.subtotalUsd, 0)) };
+    return { date, bookings: rows.length, revenueUsd: round2(rows.reduce((sum, b) => sum + b.price[field], 0)) };
   });
 }
 

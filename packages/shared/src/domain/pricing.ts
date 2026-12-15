@@ -51,8 +51,9 @@ export function calculatePrice(input: PriceInput): PriceBreakdown {
   let offPeakMin = 0;
   let peakMin = 0;
   for (let m = start; m < end; m += APP.slotMinutes) {
-    if (isPeakMinute(m)) peakMin += APP.slotMinutes;
-    else offPeakMin += APP.slotMinutes;
+    const step = Math.min(APP.slotMinutes, end - m);
+    if (isPeakMinute(m)) peakMin += step;
+    else offPeakMin += step;
   }
 
   const lines: PriceLine[] = [];

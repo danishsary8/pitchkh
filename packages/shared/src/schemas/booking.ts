@@ -102,14 +102,16 @@ export const CreateBookingDto = z
   })
   .refine((v) => v.startTime < v.endTime, { path: ["endTime"], message: "End time must be after start time" });
 
-export const QuoteDto = z.object({
-  fieldId: Id,
-  date: DateStr,
-  startTime: TimeStr,
-  endTime: TimeStr,
-  referee: z.boolean(),
-  extras: Extras,
-});
+export const QuoteDto = z
+  .object({
+    fieldId: Id,
+    date: DateStr,
+    startTime: TimeStr,
+    endTime: TimeStr,
+    referee: z.boolean(),
+    extras: Extras,
+  })
+  .refine((v) => v.startTime < v.endTime, { path: ["endTime"], message: "End time must be after start time" });
 
 export const RescheduleBookingDto = z
   .object({ date: DateStr, startTime: TimeStr, endTime: TimeStr })

@@ -5,8 +5,9 @@
  */
 let finish: (() => void) | null = null;
 let active = false;
+let currentId = 0;
 
-type TransitionDocument = Document & { startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> } };
+type TransitionDocument = Document & { startViewTransition?: (update: () => Promise<void>) => { ready?: Promise<void>; finished: Promise<void> } };
 
 export function isViewTransitionActive(): boolean {
   return active;
@@ -18,6 +19,10 @@ export function navigateWithTransition(run: () => void): void {
     run();
     return;
   }
+  // Resolve any in-flight transition cleanly before starting a new one.
+  finish?.();
+  finish = null;
+  const id = ++currentId;
   active = true;
   const transition = doc.startViewTransition(
     () =>
@@ -28,8 +33,9 @@ export function navigateWithTransition(run: () => void): void {
         window.setTimeout(resolve, 600);
       }),
   );
+  transition.ready?.catch(() => undefined);
   transition.finished.catch(() => undefined).finally(() => {
-    active = false;
+    if (currentId === id) active = false;
   });
 }
 

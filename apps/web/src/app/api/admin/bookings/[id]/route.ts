@@ -48,10 +48,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     const booking = await store.setStatus(id, parsed.data.status, before.status);
     if (!booking) {
-      // Another request changed the status concurrently; return the latest state without duplicate notifications.
+      // Another request changed the status concurrently; idempotent only if it reached the requested status.
       const latest = await store.get(id);
       if (!latest) return fail(404, "not_found");
-      return json({ booking: latest });
+      if (latest.status === parsed.data.status) return json({ booking: latest });
+      return fail(409, "conflict", { booking: latest });
     }
     log("info", "booking_status", { id, from: before.status, to: booking.status, by: check.user?.id ?? "local" });
     after(() => notifyCustomer(booking));

@@ -230,10 +230,11 @@ function postgresStore(url: string): BookingStore {
   let ready: Promise<void> | null = null;
   const ensure = (): Promise<void> =>
     (ready ??= (async () => {
-      // Fast read-only probe so cold starts don't acquire ACCESS EXCLUSIVE locks via ALTER TABLE once initialized.
+      // Fast read-only probe scoped to current_schema() so cold starts don't acquire ACCESS EXCLUSIVE locks once initialized.
       const check = (await sql.query(
         `SELECT (to_regclass('branch_settings') IS NOT NULL
-          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'bookings' AND column_name = 'series_id')) AS ok`,
+          AND to_regclass('bookings') IS NOT NULL
+          AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('bookings') AND attname = 'series_id' AND NOT attisdropped)) AS ok`,
       )) as Row[];
       if (check[0]?.ok === true) return;
       for (const statement of SCHEMA) await sql.query(statement);
@@ -347,8 +348,16 @@ function postgresStore(url: string): BookingStore {
       const rows = await q(
         `SELECT k AS key, count(*) FILTER (WHERE NOT no_show) AS visits, count(*) FILTER (WHERE no_show) AS no_shows
          FROM (
-           SELECT regexp_replace(regexp_replace(regexp_replace(phone, '\\D', '', 'g'), '^00', ''), '^8550?', '0') AS k, no_show, date, start_min
-           FROM bookings WHERE status = 'confirmed'
+           SELECT
+             CASE
+               WHEN left(btrim(phone), 1) <> '+' AND left(n, 1) <> '0' AND length(n) IN (8, 9) THEN '0' || n
+               ELSE n
+             END AS k,
+             no_show, date, start_min
+           FROM (
+             SELECT phone, regexp_replace(regexp_replace(regexp_replace(phone, '\\D', '', 'g'), '^00', ''), '^8550?', '0') AS n, no_show, date, start_min
+             FROM bookings WHERE status = 'confirmed'
+           ) s
          ) t
          WHERE k = ANY($1) AND (date + make_interval(mins => start_min)) <= ($2::timestamptz AT TIME ZONE 'Asia/Phnom_Penh')
          GROUP BY k`,

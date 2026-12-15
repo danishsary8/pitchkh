@@ -222,7 +222,7 @@
       "send": "Send booking",
       "nameMissing": "Enter your name",
       "phoneInvalid": "Enter a phone number, e.g. 012 345 678",
-      "playersInvalid": "Enter a number from 1 to 40"
+      "playersInvalid": "Enter a number from 1 to {max}"
     },
     "done": {
       "title": "Request sent!",
@@ -253,6 +253,7 @@
       "past": "That time has already started. Pick a later time.",
       "outside_hours": "That time is outside opening hours.",
       "bad_date": "Bookings open up to 14 days ahead.",
+      "too_many_players": "Too many players for this pitch.",
       "invalid": "Some details need fixing."
     },
     "summary": {

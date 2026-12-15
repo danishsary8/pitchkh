@@ -24,7 +24,7 @@ export function registerAdminRoutes(server: MockServer): void {
         const ids = new Set(db.venues.filter((v) => v.province === province && v.status === "approved").map((v) => v.id));
         return { province, venues: ids.size, bookings: paid.filter((b) => ids.has(b.venueId)).length };
       }),
-      byDay: dayPoints(db.bookings, dateInPP(now), 14),
+      byDay: dayPoints(db.bookings, dateInPP(now), 14, "totalUsd"),
     };
   });
 

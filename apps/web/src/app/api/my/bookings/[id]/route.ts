@@ -21,8 +21,15 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     if (!booking || booking.telegramUserId !== me.id) return fail(404, "not_found");
     if (booking.status === "cancelled") return json({ ok: true });
     if (isPast(booking.date, booking.startMin)) return fail(409, "started");
-    const done = await store.setStatus(id, "cancelled", booking.status);
-    if (!done) return json({ ok: true });
+    let done = await store.setStatus(id, "cancelled", booking.status);
+    if (!done) {
+      // Status may have changed concurrently (e.g. staff confirmed pending -> confirmed); re-check before giving up.
+      const latest = await store.get(id);
+      if (!latest || latest.telegramUserId !== me.id) return fail(404, "not_found");
+      if (latest.status === "cancelled") return json({ ok: true });
+      done = await store.setStatus(id, "cancelled", latest.status);
+      if (!done) return json({ ok: true });
+    }
     log("info", "customer_cancelled", { id, code: done.code });
     after(() => notifyCustomerCancelled(done));
     return json({ ok: true });

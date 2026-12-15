@@ -148,7 +148,7 @@ export type BookingRequest = z.infer<typeof BookingRequest>;
 
 /** What staff send for a walk-in or phone booking. Phone is optional for them. */
 export const AdminBookingRequest = BookingRequest.extend({
-  phone: z.union([phone, z.literal("")]).default(""),
+  phone: z.string().trim().pipe(z.union([z.literal(""), phone])).default(""),
   players: z.number().int().min(1).max(40).default(1),
   /** 1 = just this date; 4 = this date and the same time for the next 3 weeks. */
   repeatWeeks: z.number().int().refine((n) => (REPEAT_WEEKS as readonly number[]).includes(n)).default(1),

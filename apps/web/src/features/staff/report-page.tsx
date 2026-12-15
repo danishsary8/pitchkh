@@ -177,9 +177,11 @@ function BarChart({ report }: { report: Report }) {
   return (
     <div className="flex h-48 items-end gap-[2px]" role="list">
       {report.buckets.map((b, i) => (
-        <div key={b.key} role="listitem" aria-label={`${full(b)}: ${money.usd(b.revenueUsd)}, ${b.bookings}`} title={`${full(b)} · ${money.usd(b.revenueUsd)} · ${b.bookings}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-          <div className={cn("w-full rounded-t-[4px]", b.revenueUsd > 0 ? "bg-primary" : "bg-muted")} style={{ height: `${Math.max(2, (b.revenueUsd / max) * 100)}%` }} />
-          <span className="font-num h-4 text-[10px] leading-4 text-muted-foreground">{i % every === 0 ? label(b) : ""}</span>
+        <div key={b.key} role="listitem" aria-label={`${full(b)}: ${money.usd(b.revenueUsd)}, ${b.bookings}`} title={`${full(b)} · ${money.usd(b.revenueUsd)} · ${b.bookings}`} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1">
+          <div className="flex w-full flex-1 items-end">
+            <div className={cn("w-full rounded-t-[4px]", b.revenueUsd > 0 ? "bg-primary" : "bg-muted")} style={{ height: `${Math.max(2, (b.revenueUsd / max) * 100)}%` }} />
+          </div>
+          <span className="font-num h-4 shrink-0 text-[10px] leading-4 text-muted-foreground">{i % every === 0 ? label(b) : ""}</span>
         </div>
       ))}
     </div>

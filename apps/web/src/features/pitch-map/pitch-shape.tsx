@@ -104,13 +104,18 @@ export function PitchShape({ field, layout, state = "free", selected, dimmed, me
       </g>
       {muted && !dimmed ? <rect x={x} y={y} width={w} height={h} fill={state === "closed" ? "url(#pitch-closed)" : "#0b1510"} fillOpacity={state === "closed" ? 1 : 0.58} /> : null}
       {warn ? <rect x={x} y={y} width={w} height={h} fill="var(--destructive)" fillOpacity={0.35} /> : null}
-      {selected ? (
-        <>
-          <rect x={x} y={y} width={w} height={h} fill="none" stroke="var(--accent)" strokeWidth={4} vectorEffect="non-scaling-stroke" />
-          <circle cx={x + w - metresPerPx * 14} cy={y + metresPerPx * 14} r={metresPerPx * 10} fill="var(--accent)" />
-          <path d={`M ${x + w - metresPerPx * 18.5} ${y + metresPerPx * 14} l ${metresPerPx * 3} ${metresPerPx * 3} l ${metresPerPx * 6} ${-metresPerPx * 6}`} fill="none" stroke="var(--accent-foreground)" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </>
-      ) : null}
+      {selected ? (() => {
+        // Clamp badge size to the pitch dimensions so it never overflows small courts on narrow phones.
+        const r = Math.min(metresPerPx * 10, w * 0.14, h * 0.24);
+        const inset = r * 1.4;
+        return (
+          <>
+            <rect x={x} y={y} width={w} height={h} fill="none" stroke="var(--accent)" strokeWidth={4} vectorEffect="non-scaling-stroke" />
+            <circle cx={x + w - inset} cy={y + inset} r={r} fill="var(--accent)" />
+            <path d={`M ${x + w - inset - r * 0.45} ${y + inset} l ${r * 0.3} ${r * 0.3} l ${r * 0.6} ${-r * 0.6}`} fill="none" stroke="var(--accent-foreground)" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </>
+        );
+      })() : null}
       {showLabel ? (
         <g pointerEvents="none" textAnchor="middle" fontFamily="inherit" stroke="#0b1510" strokeOpacity={0.6} strokeWidth={metresPerPx * 3} paintOrder="stroke" strokeLinejoin="round">
           <text x={x + w / 2} y={y + h / 2} dy="-0.1em" fontSize={nameSize} fontWeight={800} fill="#fff">

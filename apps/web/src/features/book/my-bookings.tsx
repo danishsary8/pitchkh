@@ -45,12 +45,12 @@ export function MyBookings() {
           <Button asChild><Link href="/">{t("book")}</Link></Button>
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2">{upcoming.map((b) => <Row key={b.id} booking={b} canCancel={!isPast(b.date, b.startMin, now)} />)}</ul>
+        <ul className="flex flex-col gap-2">{upcoming.map((b) => <Row key={b.id} booking={b} showDirections canCancel={!isPast(b.date, b.startMin, now)} />)}</ul>
       )}
       {past.length ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-bold">{t("earlier")}</h2>
-          <ul className="flex flex-col gap-2 opacity-75">{past.map((b) => <Row key={b.id} booking={b} canCancel={false} />)}</ul>
+          <ul className="flex flex-col gap-2 opacity-75">{past.map((b) => <Row key={b.id} booking={b} showDirections={false} canCancel={false} />)}</ul>
         </section>
       ) : null}
     </Page>
@@ -67,7 +67,7 @@ function Page({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Row({ booking: b, canCancel }: { booking: MyBooking; canCancel: boolean }) {
+function Row({ booking: b, canCancel, showDirections }: { booking: MyBooking; canCancel: boolean; showDirections: boolean }) {
   const t = useTranslations();
   const locale = useLocale();
   const dates = useDates();
@@ -85,6 +85,7 @@ function Row({ booking: b, canCancel }: { booking: MyBooking; canCancel: boolean
     onError: (error) => toast.error(error instanceof HttpError && error.code === "started" ? t("my.tooLate") : t("book.errors.unavailable")),
   });
   const today = dateInPP(new Date()) === b.date;
+  const hasDirections = showDirections && !!branch?.mapsUrl;
   return (
     <li className="flex flex-col gap-3 rounded-2xl bg-card p-4">
       <div className="flex items-start justify-between gap-2">
@@ -95,9 +96,9 @@ function Row({ booking: b, canCancel }: { booking: MyBooking; canCancel: boolean
         </div>
         <Badge variant={badge[b.status]}>{t(`book.status.${b.status}`)}</Badge>
       </div>
-      {canCancel || branch?.mapsUrl ? (
+      {canCancel || hasDirections ? (
         <div className="flex flex-wrap gap-2">
-          {branch?.mapsUrl && canCancel ? (
+          {hasDirections ? (
             <Button size="sm" variant="secondary" asChild>
               <a href={branch.mapsUrl} target="_blank" rel="noreferrer"><MapPin />{t("my.directions")}</a>
             </Button>

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { replyTo } from "@/server/bot";
-import { json, log } from "@/server/http";
+import { fail, json, log, readJson } from "@/server/http";
 import { getStore } from "@/server/store";
 import { sendMessage } from "@/server/telegram";
 
@@ -15,7 +15,7 @@ const fromTelegram = (request: Request): boolean => {
 };
 
 interface Update {
-  message?: { text?: string; chat?: { id?: number; type?: string }; from?: { id?: number } };
+  message?: { text?: unknown; chat?: { id?: number; type?: string }; from?: { id?: number } };
 }
 
 /**
@@ -24,11 +24,11 @@ interface Update {
  * or Telegram retries the same message over and over.
  */
 export async function POST(request: Request) {
-  if (!fromTelegram(request)) return new Response("unauthorized", { status: 401 });
-  const update = (await request.json().catch(() => null)) as Update | null;
+  if (!fromTelegram(request)) return fail(401, "unauthorized");
+  const update = (await readJson(request, 32_000)) as Update | null;
   const message = update?.message;
   // Private chats only: in a group, "/today" must not show bookings to everyone.
-  if (!message?.text || !message.chat?.id || !message.from?.id || message.chat.type !== "private") return json({ ok: true });
+  if (typeof message?.text !== "string" || !message.text || !message.chat?.id || !message.from?.id || message.chat.type !== "private") return json({ ok: true });
   try {
     const reply = await replyTo(message.text, String(message.from.id), getStore());
     if (reply) await sendMessage(String(message.chat.id), reply.text, reply.buttons);

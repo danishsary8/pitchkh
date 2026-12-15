@@ -19,7 +19,7 @@ export function registerVenueRoutes(server: MockServer): void {
       .filter((v) => !q.district || v.district === q.district)
       .filter((v) => q.featured === undefined || v.featured === q.featured)
       .filter((v) => !text || `${v.name} ${v.nameKm} ${v.district} ${v.address}`.toLowerCase().includes(text))
-      .map((v) => venueSummary(db, v, user, now, window));
+      .map((v) => venueSummary(db, v, user, now, window, q.sport));
 
     // Price filters compare against the cheapest field of the chosen sport.
     if (q.sport) {

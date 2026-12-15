@@ -9,7 +9,7 @@ export const IsoDateTime = z.iso.datetime({ offset: true });
 /** Local calendar date in Asia/Phnom_Penh, YYYY-MM-DD */
 export const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 /** Local wall-clock time in Asia/Phnom_Penh, HH:mm (24:00 allowed as closing time) */
-export const TimeStr = z.string().regex(/^([01]\d|2[0-4]):[0-5]\d$/, "Expected HH:mm");
+export const TimeStr = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Expected HH:mm");
 
 export const Sport = z.enum(SPORTS);
 export const MatchSport = z.enum(MATCH_SPORTS);

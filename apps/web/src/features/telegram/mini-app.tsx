@@ -47,7 +47,7 @@ export function TelegramMiniApp() {
       if (!localStorage.getItem(LOCALE_PICKED)) {
         localStorage.setItem(LOCALE_PICKED, "1");
         const wanted = telegramLocale(app.initDataUnsafe.user?.language_code);
-        if (wanted !== locale) router.replace(pathname, { locale: wanted });
+        if (wanted !== locale) router.replace(`${pathname}${window.location.search}`, { locale: wanted });
       }
     } catch {
       // Storage blocked: keep the current language.

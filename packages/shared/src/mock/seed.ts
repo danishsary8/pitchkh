@@ -93,7 +93,7 @@ export function seedDb(now: Date): MockDb {
     const referee = opts.referee ?? (field.sport !== "tennis" && rng() < 0.2);
     const booking: Booking = {
       id: id(), code: bookingCode(rng), userId: user.id, venueId: field.venueId, fieldId: field.id, sport: field.sport, date, startAt, endAt,
-      teamSize: opts.teamSize ?? Math.min(field.maxPlayers, field.sport === "tennis" ? 2 : Number(field.format[0]) || 6), referee, extras, notes: opts.notes ?? "",
+      teamSize: opts.teamSize ?? Math.min(field.maxPlayers, field.sport === "tennis" ? 2 : Number(/^(\d+)/.exec(field.format)?.[1]) || 6), referee, extras, notes: opts.notes ?? "",
       opponentMode: opts.opponentMode ?? "have", matchRequestId: null,
       price: calculatePrice({ field, date, startTime: start, endTime: end, referee, extras }),
       paymentMethod, paymentStatus: status === "cancelled" ? (paymentMethod === "cash" ? "unpaid" : "refunded") : paymentMethod === "cash" && !ended ? "unpaid" : "paid",
@@ -140,7 +140,7 @@ export function seedDb(now: Date): MockDb {
     const date = addDays(today, dayOffset);
     const m: MatchRequest = {
       id: id(), hostUserId: host.id, hostTeamId: team.id, sport: team.sport, venueId: venue.id, fieldId: field?.id ?? null, bookingId: null, date,
-      startAt: toIso(date, start), endAt: toIso(date, end), level: team.level, teamSize: field ? Number(field.format[0]) || 6 : team.sport === "football" ? 7 : 6,
+      startAt: toIso(date, start), endAt: toIso(date, end), level: team.level, teamSize: field ? Number(/^(\d+)/.exec(field.format)?.[1]) || 6 : team.sport === "football" ? 7 : 6,
       costSplit: "split", note: "", status: "open", createdAt: toIso(addDays(date, -3), "08:40"), ...extra,
     };
     db.matchRequests.push(m);

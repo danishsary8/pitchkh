@@ -3,8 +3,9 @@ import type { Booking, MatchRequest, Sport } from "../types";
 import { MATCH_SPORTS } from "../enums";
 import { addDays, dateInPP, isoInPP } from "./time";
 
-/** A booking is "upcoming" until its end time passes, unless it was cancelled/rejected. */
-export function isUpcoming(b: Pick<Booking, "endAt" | "status">, now: Date): boolean {
+/** A booking is "upcoming" until its end time passes, unless cancelled, rejected, completed, or an expired unpaid hold. */
+export function isUpcoming(b: Pick<Booking, "endAt" | "status"> & { paymentDueAt?: string | null }, now: Date): boolean {
+  if (b.status === "awaiting_payment" && b.paymentDueAt && Date.parse(b.paymentDueAt) <= now.getTime()) return false;
   return Date.parse(b.endAt) > now.getTime() && b.status !== "cancelled" && b.status !== "rejected" && b.status !== "completed";
 }
 
@@ -15,7 +16,11 @@ export function canCancel(b: Pick<Booking, "startAt" | "status">, now: Date): bo
   return Date.parse(b.startAt) - now.getTime() >= APP.freeCancelHours * 3_600_000;
 }
 
-export const canReschedule = canCancel;
+/** Rescheduling is only allowed for pending/confirmed bookings before the free-cancel cutoff (not unpaid holds). */
+export function canReschedule(b: Pick<Booking, "startAt" | "status">, now: Date): boolean {
+  if (b.status !== "pending" && b.status !== "confirmed") return false;
+  return Date.parse(b.startAt) - now.getTime() >= APP.freeCancelHours * 3_600_000;
+}
 
 /** Paid bookings are refunded on cancellation; cash bookings were never charged. */
 export function refundStatus(b: Pick<Booking, "paymentStatus">): Booking["paymentStatus"] {

@@ -2,9 +2,19 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
-const apiOrigin = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL) : null;
+function safeOrigin(raw: string | undefined): URL | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === "http:" || u.protocol === "https:" ? u : null;
+  } catch {
+    return null;
+  }
+}
+const apiOrigin = safeOrigin(process.env.NEXT_PUBLIC_API_URL);
 // With STORAGE=r2 on the API, photos come from the bucket's public URL (same value as the API's R2_PUBLIC_URL).
-const photosOrigin = process.env.NEXT_PUBLIC_PHOTOS_URL ? new URL(process.env.NEXT_PUBLIC_PHOTOS_URL) : null;
+const photosOrigin = safeOrigin(process.env.NEXT_PUBLIC_PHOTOS_URL);
 const pattern = (origin: URL, pathname: string) => ({ protocol: origin.protocol.replace(":", "") as "http" | "https", hostname: origin.hostname, port: origin.port, pathname });
 
 const nextConfig: NextConfig = {

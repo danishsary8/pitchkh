@@ -21,8 +21,8 @@ export interface TimeWindow {
   to: string;
 }
 
-export function venueSummary(db: MockDb, venue: Venue, user: User | null, now: Date, window?: TimeWindow): VenueSummary {
-  const fields = db.fields.filter((f) => f.venueId === venue.id && f.status === "active");
+export function venueSummary(db: MockDb, venue: Venue, user: User | null, now: Date, window?: TimeWindow, sport?: Field["sport"]): VenueSummary {
+  const fields = db.fields.filter((f) => f.venueId === venue.id && f.status === "active" && (!sport || f.sport === sport));
   const free = window
     ? fields.filter((field) => validateRange(generateSlots({ field, openingHours: venue.openingHours, date: window.date, bookings: db.bookings, blocks: db.blocks, now }), window.from, window.to) === null).length
     : null;

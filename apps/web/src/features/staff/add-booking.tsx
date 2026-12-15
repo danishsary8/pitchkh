@@ -2,7 +2,7 @@
 
 import { weekdayOf } from "@pitchkh/shared";
 import { useMutation } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/dialog";
@@ -10,13 +10,14 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { type Booking, DURATIONS, hhmm, isPast, REPEAT_WEEKS, STAFF_GRACE_MIN, startTimes } from "@/lib/booking-rules";
-import type { Branch } from "@/lib/branches";
+import { type Branch, branchName } from "@/lib/branches";
 import { client, HttpError } from "@/lib/client";
 import { useDates } from "@/lib/format";
 
 /** Staff add a walk-in or phone booking. It is confirmed at once and blocks the slot for customers. */
 export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { branch: Branch; date: string; initial: { fieldId: string; startMin: number }; onClose: () => void; onDone: (result: { booking: Booking; created: number; skipped: string[] }) => void }) {
   const t = useTranslations();
+  const locale = useLocale();
   const dates = useDates();
   const weekdays = useTranslations("calendar")("weekdays").split("|");
   const activeFields = branch.fields.filter((f) => f.status === "active");
@@ -63,7 +64,7 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
   };
 
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} title={t("staff.add")} description={`${branch.name} · ${dates.day(date, false)}`}>
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }} title={t("staff.add")} description={`${branchName(branch, locale)} · ${dates.day(date, false)}`}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FieldGroup>
           <Field>

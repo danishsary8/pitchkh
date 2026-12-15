@@ -16,7 +16,13 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
   const { locale, slug } = await params;
   const branch = findBranch(slug);
-  return branch ? { title: branchName(branch, locale), description: `${branch.address}, ${branch.district}` } : {};
+  return branch
+    ? {
+        title: branchName(branch, locale),
+        description: `${branch.address}, ${branch.district}`,
+        alternates: { languages: { en: `/en/branch/${slug}`, km: `/km/branch/${slug}` } },
+      }
+    : {};
 }
 
 export default async function Page({ params }: { params: Promise<{ locale: string; slug: string }> }) {

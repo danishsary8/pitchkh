@@ -46,7 +46,11 @@ export function registerMatchRoutes(server: MockServer): void {
     return matchDetail(db, match, user);
   });
 
-  server.route("GET", "/matches/:id", "public", (ctx) => matchDetail(ctx.db, getMatch(ctx), ctx.user));
+  server.route("GET", "/matches/:id", "public", (ctx) => {
+    const match = getMatch(ctx);
+    if (match.status === "open" && Date.parse(match.startAt) <= ctx.now.getTime()) match.status = "expired";
+    return matchDetail(ctx.db, match, ctx.user);
+  });
 
   server.route("POST", "/matches/:id/join", "auth", (ctx) => {
     const user = ctx.requireUser();
@@ -67,7 +71,7 @@ export function registerMatchRoutes(server: MockServer): void {
     const match = getMatch(ctx);
     const mine = ctx.db.joinRequests.find((j) => j.matchRequestId === match.id && j.userId === user.id);
     if (!mine) throw notFound("Join request");
-    if (mine.status === "accepted") match.status = "open";
+    if (mine.status === "accepted" && match.status === "matched" && Date.parse(match.startAt) > ctx.now.getTime()) match.status = "open";
     ctx.db.joinRequests = ctx.db.joinRequests.filter((j) => j.id !== mine.id);
     return matchDetail(ctx.db, match, user);
   });

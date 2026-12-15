@@ -31,7 +31,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     appleWebApp: { capable: true, title: "PitchKH", statusBarStyle: "default" },
     formatDetection: { telephone: false },
     openGraph: { title: t("title"), description: t("description"), siteName: "PitchKH", type: "website", images: ["/assets/brand/og.png"] },
-    alternates: { languages: { en: "/en", km: "/km" } },
   };
 }
 

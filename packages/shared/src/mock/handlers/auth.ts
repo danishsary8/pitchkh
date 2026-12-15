@@ -31,6 +31,7 @@ export function registerAuthRoutes(server: MockServer): void {
     const [kind, userId] = refreshToken.split(".");
     const user = db.users.find((u) => u.id === userId);
     if (kind !== "mock-refresh" || !user) throw new ApiError(401, "unauthorized", "Session expired. Sign in again.");
+    if (user.status === "suspended") throw new ApiError(403, "account_suspended", "This account has been suspended.");
     return session(user, now);
   });
 
@@ -52,6 +53,7 @@ export function registerAuthRoutes(server: MockServer): void {
     delete db.resetTokens[dto.token];
     const user = entry && Date.parse(entry.expiresAt) > now.getTime() ? db.users.find((u) => u.id === entry.userId) : undefined;
     if (!user) throw new ApiError(400, "invalid_token", "This reset link has expired. Ask for a new one.");
+    if (user.status === "suspended") throw new ApiError(403, "account_suspended", "This account has been suspended.");
     db.passwords[user.id] = dto.password;
     return session(user, now);
   });

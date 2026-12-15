@@ -3,7 +3,7 @@
 import type { Field as Pitch } from "@pitchkh/shared";
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { SportIcon } from "@/components/brand/pitch-art";
 import { Price } from "@/components/common/price";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { hhmm, priceFor } from "@/lib/booking-rules";
 import type { Branch } from "@/lib/branches";
 import { client, type CreatedBooking, HttpError } from "@/lib/client";
 import { useDates } from "@/lib/format";
-import { getMiniApp } from "@/lib/telegram-webapp";
+import { getMiniApp, subscribeTelegramReady } from "@/lib/telegram-webapp";
 import { type ContactErrors, rememberedContact, rememberContact, toBookingRequest } from "./contact";
 
 interface Props {
@@ -52,12 +52,33 @@ export function BookingForm({ open, onOpenChange, branch, field, date, start, du
   const [sending, setSending] = useState(false);
   const price = priceFor(field, start, start + duration);
 
+  // If telegram-web-app.js finishes loading after this sheet mounts, pre-fill an untouched name.
+  useEffect(() => {
+    if (name) return;
+    return subscribeTelegramReady(() => {
+      const tgName = rememberedContact(getMiniApp()?.initDataUnsafe.user).name;
+      if (tgName) setName((cur) => cur || tgName);
+    });
+  }, [name]);
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) setErrors({});
+    onOpenChange(next);
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (sending) return;
     const parsed = toBookingRequest({ branch: branch.slug, fieldId: field.id, date, startMin: start, duration }, { name, phone, players, note });
-    setErrors(parsed.ok ? {} : parsed.errors);
-    if (!parsed.ok) return;
+    if (!parsed.ok) {
+      setErrors(parsed.errors);
+      return;
+    }
+    if (parsed.request.players > field.maxPlayers) {
+      setErrors({ players: true });
+      return;
+    }
+    setErrors({});
 
     setSending(true);
     try {
@@ -74,7 +95,7 @@ export function BookingForm({ open, onOpenChange, branch, field, date, start, du
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t("book.form.title")} description={t("book.form.howItWorks")}>
+    <Sheet open={open} onOpenChange={handleOpenChange} title={t("book.form.title")} description={t("book.form.howItWorks")}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         {/* What is being booked, so the customer never wonders. */}
         <div className="flex items-center gap-3 rounded-2xl bg-secondary p-3">
@@ -106,7 +127,7 @@ export function BookingForm({ open, onOpenChange, branch, field, date, start, du
             </Field>
             <Field>
               <FieldLabel htmlFor="b-players">{t("book.form.players")}</FieldLabel>
-              <Input id="b-players" type="number" inputMode="numeric" min={1} max={40} value={players} onChange={(e) => setPlayers(e.target.value)} aria-invalid={!!errors.players} aria-describedby={errors.players ? "b-players-error" : undefined} className="font-num" />
+              <Input id="b-players" type="number" inputMode="numeric" min={1} max={field.maxPlayers} value={players} onChange={(e) => setPlayers(e.target.value)} aria-invalid={!!errors.players} aria-describedby={errors.players ? "b-players-error" : undefined} className="font-num" />
             </Field>
           </div>
           {errors.phone ? <FieldError id="b-phone-error">{t(ERROR_KEY.phone)}</FieldError> : null}

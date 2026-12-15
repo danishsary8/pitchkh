@@ -41,6 +41,8 @@ export interface BookingStore {
   setNoShow(id: string, noShow: boolean): Promise<Booking | null>;
   /** Cancels the games of a weekly series played on or after `fromDate`. Returns the ones it cancelled. */
   cancelSeries(seriesId: string, fromDate: string): Promise<Booking[]>;
+  /** Clears seriesId from a booking (used when all repeat weeks were skipped). */
+  clearSeries(id: string): Promise<void>;
   /** Past record per phoneKey, for the phone numbers given. Missing keys have no history. */
   history(phones: string[], now?: Date): Promise<Record<string, CustomerHistory>>;
   /** The owner's saved branch settings (see lib/branch-settings.ts). */
@@ -123,6 +125,10 @@ function memoryStore(): BookingStore {
       const hit = [...rows.values()].filter((b) => b.seriesId === seriesId && b.date >= fromDate && b.status !== "cancelled");
       for (const b of hit) rows.set(b.id, { ...b, status: "cancelled", noShow: false });
       return sort(hit.map((b) => ({ ...b, status: "cancelled" as const, noShow: false })));
+    },
+    async clearSeries(id) {
+      const b = rows.get(id);
+      if (b) rows.set(id, { ...b, seriesId: null });
     },
     async history(phones, now = new Date()) {
       const want = new Set(phones.map(phoneKey).filter(Boolean));
@@ -330,6 +336,9 @@ function postgresStore(url: string): BookingStore {
     async cancelSeries(seriesId, fromDate) {
       const rows = await q(`UPDATE bookings SET status = 'cancelled', no_show = false, updated_at = now() WHERE series_id = $1 AND date >= $2 AND status <> 'cancelled' RETURNING ${COLUMNS}`, [seriesId, fromDate]);
       return rows.map(toBooking).sort((a, b) => a.date.localeCompare(b.date));
+    },
+    async clearSeries(id) {
+      await q(`UPDATE bookings SET series_id = NULL, updated_at = now() WHERE id = $1`, [id]);
     },
     async history(phones, now = new Date()) {
       const keys = [...new Set(phones.map(phoneKey).filter(Boolean))];

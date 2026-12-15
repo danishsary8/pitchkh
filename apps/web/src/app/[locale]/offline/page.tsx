@@ -5,11 +5,11 @@ import { EmptyState } from "@/components/common/states";
 import { usePageLocale, type LocalePageProps } from "@/i18n/page";
 
 export default function OfflinePage({ params }: LocalePageProps) {
-  usePageLocale(params);
+  const locale = usePageLocale(params);
   const t = useTranslations("offline");
   return (
     <EmptyState icon={<WifiOff />} title={t("title")} body={t("body")} className="my-auto">
-      <ReloadButton label={t("retry")} />
+      <ReloadButton label={t("retry")} href={`/${locale}`} />
     </EmptyState>
   );
 }

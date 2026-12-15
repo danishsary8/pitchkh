@@ -56,9 +56,9 @@ export function BookingSheet({ booking, history, onClose, onStatus, onNoShow, on
         {booking.status === "pending" ? <Button disabled={busy} onClick={() => act("confirmed")}><Check />{t("staff.confirm")}</Button> : null}
         {booking.status !== "cancelled" ? (
           <Button variant="secondary" disabled={busy} onClick={() => act("cancelled")}><X />{booking.status === "pending" ? t("staff.decline") : t("staff.cancel")}</Button>
-        ) : (
+        ) : !isPast(booking.date, booking.startMin) ? (
           <Button variant="secondary" disabled={busy} onClick={() => act("confirmed")}><RotateCcw />{t("staff.restore")}</Button>
-        )}
+        ) : null}
         {booking.seriesId && booking.status !== "cancelled" ? (
           <Button variant="outline" disabled={busy} onClick={() => { onCancelSeries(booking.id); onClose(); }}>
             <CalendarX />

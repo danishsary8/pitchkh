@@ -251,3 +251,45 @@ describe("owner settings", () => {
     }
   });
 });
+
+describe("audit regressions", () => {
+  it("rejects invalid calendar dates and unknown branches on GET /api/admin/bookings", async () => {
+    expect((await adminList(request(`/api/admin/bookings?branch=sen-sok&date=2026-02-30`, { tg: staff }))).status).toBe(400);
+    expect((await adminList(request(`/api/admin/bookings?branch=nowhere&date=${tomorrow}`, { tg: staff }))).status).toBe(400);
+  });
+
+  it("blocks confirmed -> pending transition and clears noShow when cancelled", async () => {
+    const { getStore } = await import("@/server/store");
+    const store = getStore();
+    const past = await store.create({
+      branch: "sen-sok", fieldId: "sen-sok-f1", date: "2024-05-05", startMin: 600, endMin: 660,
+      status: "confirmed", name: "N", phone: "097 111 222", players: 10, note: "", priceUsd: 20,
+      source: "customer", telegramUserId: null, telegramUsername: null,
+    });
+    expect((await setStatus(request(`/api/admin/bookings/${past.id}`, { method: "PATCH", tg: staff, body: { status: "pending" } }), params({ id: past.id }))).status).toBe(409);
+    await setStatus(request(`/api/admin/bookings/${past.id}`, { method: "PATCH", tg: staff, body: { noShow: true } }), params({ id: past.id }));
+    const cancelled = await setStatus(request(`/api/admin/bookings/${past.id}`, { method: "PATCH", tg: staff, body: { status: "cancelled" } }), params({ id: past.id }));
+    expect((await cancelled.json()).booking.noShow).toBe(false);
+    // Cannot restore a past cancelled booking.
+    expect((await setStatus(request(`/api/admin/bookings/${past.id}`, { method: "PATCH", tg: staff, body: { status: "confirmed" } }), params({ id: past.id }))).status).toBe(409);
+  });
+
+  it("clears orphan seriesId when all repeat follow-up weeks are taken", async () => {
+    const { getStore } = await import("@/server/store");
+    const store = getStore();
+    const slot = { ...order, fieldId: "sen-sok-f4", startMin: 18 * 60, duration: 60 };
+    for (const w of [1, 2, 3]) {
+      await store.create({
+        branch: "sen-sok", fieldId: "sen-sok-f4", date: addDays(tomorrow, 7 * w), startMin: 18 * 60, endMin: 19 * 60,
+        status: "confirmed", name: "Taken", phone: "", players: 1, note: "", priceUsd: 1,
+        source: "admin", telegramUserId: null, telegramUsername: null,
+      });
+    }
+    const res = await adminCreate(request("/api/admin/bookings", { method: "POST", tg: staff, body: { ...slot, repeatWeeks: 4 } }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.created).toBe(1);
+    expect(body.skipped).toHaveLength(3);
+    expect(body.booking.seriesId).toBeNull();
+  });
+});

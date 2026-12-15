@@ -33,8 +33,16 @@ function SettingsBoard() {
   const t = useTranslations("staff.settings");
   const locale = useLocale();
   const [slug, setSlug] = useState(BRANCHES[0]?.slug ?? "");
+  const [dirty, setDirty] = useState(false);
   const data = useQuery({ queryKey: qk.settings, queryFn: client.settings });
   const branch = BRANCHES.find((b) => b.slug === slug) ?? BRANCHES[0];
+
+  const switchBranch = (next: string) => {
+    if (next === slug) return;
+    if (dirty && !window.confirm(t("reset") + "?")) return;
+    setDirty(false);
+    setSlug(next);
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 pt-4 pb-10 lg:pt-8">
@@ -44,7 +52,7 @@ function SettingsBoard() {
       </div>
       <div className="flex gap-1 overflow-x-auto rounded-xl bg-card p-1 [scrollbar-width:none]" role="group" aria-label={t("title")}>
         {BRANCHES.map((b) => (
-          <button key={b.slug} type="button" aria-pressed={b.slug === slug} onClick={() => setSlug(b.slug)} className={cn("shrink-0 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring", b.slug === slug ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+          <button key={b.slug} type="button" aria-pressed={b.slug === slug} onClick={() => switchBranch(b.slug)} className={cn("shrink-0 rounded-lg px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring", b.slug === slug ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
             {branchName(b, locale)}
           </button>
         ))}
@@ -55,13 +63,13 @@ function SettingsBoard() {
         <ErrorState error={data.error} onRetry={() => void data.refetch()} />
       ) : branch && data.data[branch.slug] ? (
         // Keyed by branch so switching branches starts a fresh, unedited form.
-        <BranchForm key={branch.slug} branch={branch} saved={data.data[branch.slug] as BranchSettings} />
+        <BranchForm key={branch.slug} branch={branch} saved={data.data[branch.slug] as BranchSettings} onDirtyChange={setDirty} />
       ) : null}
     </div>
   );
 }
 
-function BranchForm({ branch, saved }: { branch: Branch; saved: BranchSettings }) {
+function BranchForm({ branch, saved, onDirtyChange }: { branch: Branch; saved: BranchSettings; onDirtyChange: (dirty: boolean) => void }) {
   const t = useTranslations("staff.settings");
   const tSport = useTranslations("sport");
   const queryClient = useQueryClient();
@@ -74,6 +82,11 @@ function BranchForm({ branch, saved }: { branch: Branch; saved: BranchSettings }
     if (wasClean) setForm(saved);
   }
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {

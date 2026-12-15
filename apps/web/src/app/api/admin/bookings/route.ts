@@ -85,6 +85,11 @@ export async function POST(request: Request) {
         skipped.push(date);
       }
     }
+    if (seriesId && created === 1) {
+      // Every follow-up week was taken; keep this as a standalone booking instead of a 1-game series.
+      await store.clearSeries(booking.id);
+      booking.seriesId = null;
+    }
     log("info", "admin_booking_created", { id: booking.id, weeks: req.repeatWeeks, created, skipped: skipped.length, by: check.user?.id ?? "local" });
     return json({ booking, created, skipped }, 201);
   } catch (error) {

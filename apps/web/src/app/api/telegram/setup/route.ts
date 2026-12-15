@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   if (!botToken() || !secret) return fail(400, "not_configured");
   const results: Record<string, boolean | string> = {};
   const record = (name: string, r: { ok: boolean; description?: string }) => (results[name] = r.ok || (r.description ?? false));
-  record("webhook", await call("setWebhook", { url: `${siteUrl}/api/telegram/webhook`, secret_token: secret, allowed_updates: ["message"], drop_pending_updates: true }));
+  record("webhook", await call("setWebhook", { url: `${siteUrl}/api/telegram/webhook`, secret_token: secret, allowed_updates: ["message", "callback_query"], drop_pending_updates: true }));
   record("commands", await call("setMyCommands", { commands: CUSTOMER_COMMANDS }));
   for (const id of adminIds()) record(`staff:${id}`, await call("setMyCommands", { commands: STAFF_COMMANDS, scope: { type: "chat", chat_id: Number(id) } }));
   log("info", "bot_setup", results);

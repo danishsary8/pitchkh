@@ -224,6 +224,42 @@ describe("POST /api/telegram/webhook", () => {
     expect(sent[0]?.chat_id).toBe("5");
     expect(sent[0]?.text).toContain("PitchKH");
   });
+
+  it("handles 1-tap staff Confirm callback_query and edits the alert message", async () => {
+    const { POST: hook } = await import("./telegram/webhook/route");
+    const { getStore } = await import("@/server/store");
+    process.env.TELEGRAM_WEBHOOK_SECRET = "hook-secret";
+    const pending = await getStore().create({
+      branch: "sen-sok", fieldId: "sen-sok-f1", date: tomorrow, startMin: 1080, endMin: 1140,
+      status: "pending", name: "Dara", phone: "012345678", players: 10, note: "", priceUsd: 55,
+      source: "customer", telegramUserId: "222", telegramUsername: "dara",
+    });
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      if (init?.body) calls.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
+      return new Response('{"ok":true}');
+    }) as typeof fetch;
+
+    const res = await hook(
+      new Request("http://test/api/telegram/webhook", {
+        method: "POST",
+        headers: { "x-telegram-bot-api-secret-token": "hook-secret" },
+        body: JSON.stringify({
+          callback_query: {
+            id: "cb-1",
+            data: `confirm:${pending.id}`,
+            from: { id: 111 },
+            message: { message_id: 99, chat: { id: 111, type: "private" } },
+          },
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await getStore().get(pending.id))?.status).toBe("confirmed");
+    expect(calls.some((c) => c.url.endsWith("/answerCallbackQuery"))).toBe(true);
+    expect(calls.some((c) => c.url.endsWith("/editMessageText") && String(c.body.text).includes("Confirmed"))).toBe(true);
+    expect(calls.some((c) => c.url.endsWith("/sendMessage") && c.body.chat_id === "222")).toBe(true);
+  });
 });
 
 describe("owner settings", () => {

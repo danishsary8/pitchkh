@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { parseCommand, replyTo } from "./bot";
+import { handleCallback, parseCommand, replyTo } from "./bot";
 import { getStore } from "./store";
 
 process.env.ADMIN_TELEGRAM_IDS = "111";
@@ -55,5 +55,28 @@ describe("replyTo", () => {
     await store.create({ ...base, fieldId: "sen-sok-f2", date: "2026-12-01", startMin: 600, endMin: 660, status: "confirmed", telegramUserId: null });
     expect((await replyTo("/pending", "111", store, NOW))?.text).toContain("1 waiting");
     expect((await replyTo("/report", "111", store, NOW))?.text).toMatch(/Today<\/b>: \$25/);
+  });
+});
+
+describe("handleCallback", () => {
+  it("confirms and declines pending bookings for staff only", async () => {
+    const store = getStore();
+    const pending = await store.create({ ...base, date: "2026-12-02", startMin: 600, endMin: 660, status: "pending", telegramUserId: "42" });
+
+    // Non-staff rejected.
+    expect((await handleCallback(`confirm:${pending.id}`, "222", store)).changed).toBe(false);
+    expect((await store.get(pending.id))?.status).toBe("pending");
+
+    // Staff confirms.
+    const confirmed = await handleCallback(`confirm:${pending.id}`, "111", store);
+    expect(confirmed.changed).toBe(true);
+    expect(confirmed.booking?.status).toBe("confirmed");
+    expect((await store.get(pending.id))?.status).toBe("confirmed");
+
+    // Second tap on already-confirmed booking is a safe no-op.
+    const repeat = await handleCallback(`cancel:${pending.id}`, "111", store);
+    expect(repeat.changed).toBe(false);
+    expect(repeat.answer).toContain("already confirmed");
+    expect((await store.get(pending.id))?.status).toBe("confirmed");
   });
 });

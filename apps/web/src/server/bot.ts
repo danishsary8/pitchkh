@@ -4,7 +4,7 @@ import { type Booking, hhmm } from "@/lib/booking-rules";
 import { BRANCHES, findBranch } from "@/lib/branches";
 import { buildReport, rangeWindow } from "@/lib/report";
 import { siteUrl } from "@/lib/site";
-import type { BookingStore } from "./store";
+import { type BookingStore, isUuid, SlotTakenError } from "./store";
 import { adminIds, escapeHtml, type InlineButton } from "./telegram";
 
 /**
@@ -137,5 +137,35 @@ export async function replyTo(text: string, fromId: string, store: BookingStore,
       }
       return { text: lines.join("\n"), buttons: [[{ ...app("/admin/report"), text: "📊 Full report" }]] };
     }
+  }
+}
+
+export interface CallbackResult {
+  answer: string;
+  changed: boolean;
+  booking?: Booking;
+}
+
+/** Handles 1-tap Confirm/Decline inline buttons on staff new-booking alerts. */
+export async function handleCallback(data: string, fromId: string, store: BookingStore): Promise<CallbackResult> {
+  if (!adminIds().has(fromId)) return { answer: "Staff only.", changed: false };
+  const match = /^(confirm|cancel):(.+)$/.exec(data.trim());
+  if (!match || !isUuid(match[2] ?? "")) return { answer: "Unknown action.", changed: false };
+  const action = match[1] as "confirm" | "cancel";
+  const id = match[2] as string;
+  const before = await store.get(id);
+  if (!before) return { answer: "Booking not found.", changed: false };
+  if (before.status !== "pending") return { answer: `Booking ${before.code} is already ${before.status}.`, changed: false, booking: before };
+  const next = action === "confirm" ? "confirmed" : "cancelled";
+  try {
+    const updated = await store.setStatus(id, next, "pending");
+    if (!updated) {
+      const latest = await store.get(id);
+      return { answer: latest ? `Booking ${latest.code} is already ${latest.status}.` : "Booking not found.", changed: false, booking: latest ?? undefined };
+    }
+    return { answer: next === "confirmed" ? `Confirmed ${updated.code}` : `Declined ${updated.code}`, changed: true, booking: updated };
+  } catch (error) {
+    if (error instanceof SlotTakenError) return { answer: "That slot was already taken.", changed: false, booking: before };
+    throw error;
   }
 }

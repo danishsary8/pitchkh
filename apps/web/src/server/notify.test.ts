@@ -29,11 +29,12 @@ type Sent = { chat_id: string; text: string; reply_markup?: { inline_keyboard: {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("newBookingKeyboards", () => {
-  it("offers each chat option with Open bookings, then Open bookings alone", () => {
+  it("offers 1-tap Confirm/Decline, each chat option with Open bookings, then Open bookings alone", () => {
     const keyboards = newBookingKeyboards(booking);
-    expect(keyboards.map((k) => k[0]?.[0]?.text)).toEqual(["💬 Chat with customer", "💬 Chat (by phone number)", "📋 Open bookings"]);
-    expect(keyboards[0]?.[0]?.[0]?.url).toBe("tg://user?id=42");
-    expect(keyboards[0]?.[1]?.[0]?.web_app?.url).toContain("/en/admin?date=2026-11-28&branch=sen-sok");
+    expect(keyboards[0]?.[0]?.map((b) => b.callback_data)).toEqual([`confirm:${booking.id}`, `cancel:${booking.id}`]);
+    expect(keyboards.map((k) => k[1]?.[0]?.text)).toEqual(["💬 Chat with customer", "💬 Chat (by phone number)", "📋 Open bookings"]);
+    expect(keyboards[0]?.[1]?.[0]?.url).toBe("tg://user?id=42");
+    expect(keyboards[0]?.[2]?.[0]?.web_app?.url).toContain("/en/admin?date=2026-11-28&branch=sen-sok");
   });
 });
 
@@ -48,14 +49,14 @@ describe("notifyNewBooking", () => {
         const body = JSON.parse(init.body) as Sent;
         sent.push(body);
         // Telegram rejects the account link when the customer's privacy settings forbid it.
-        const blocked = body.reply_markup?.inline_keyboard[0]?.[0]?.url?.startsWith("tg://");
+        const blocked = body.reply_markup?.inline_keyboard[1]?.[0]?.url?.startsWith("tg://");
         return new Response(blocked ? '{"ok":false,"description":"Bad Request: BUTTON_USER_PRIVACY_RESTRICTED"}' : '{"ok":true}', { status: blocked ? 400 : 200 });
       }),
     );
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await notifyNewBooking(booking);
     expect(sent).toHaveLength(2);
-    expect(sent[1]?.reply_markup?.inline_keyboard[0]?.[0]?.url).toBe("https://t.me/+85512345678");
+    expect(sent[1]?.reply_markup?.inline_keyboard[1]?.[0]?.url).toBe("https://t.me/+85512345678");
     expect(sent[1]?.text).toContain("Sok &lt;Dara&gt;");
   });
 });

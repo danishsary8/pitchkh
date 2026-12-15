@@ -13,30 +13,40 @@ const describe = (b: Booking): { branch: string; field: string; when: string } =
 };
 
 /**
- * Buttons under a new-request message: chat with the customer, then open the
- * admin screen. One message per chat option, best first, so a customer whose
- * privacy settings block one link still leaves a working message.
+ * Buttons under a new-request message: 1-tap Confirm/Decline, chat with the
+ * customer, then open the admin screen. One message per chat option, best first,
+ * so a customer whose privacy settings block one link still leaves a working message.
  */
 export function newBookingKeyboards(b: Booking): InlineButton[][][] {
+  const actions: InlineButton[] = [
+    { text: "✅ Confirm", callback_data: `confirm:${b.id}` },
+    { text: "❌ Decline", callback_data: `cancel:${b.id}` },
+  ];
   const open: InlineButton[] = [{ text: "📋 Open bookings", web_app: { url: `${siteUrl}/en/admin?date=${b.date}&branch=${b.branch}` } }];
-  const chats = chatLinks(b).map((link) => [[{ text: link.via === "phone" ? "💬 Chat (by phone number)" : "💬 Chat with customer", url: link.url }], open]);
-  return [...chats, [open]];
+  const chats = chatLinks(b).map((link) => [actions, [{ text: link.via === "phone" ? "💬 Chat (by phone number)" : "💬 Chat with customer", url: link.url }], open]);
+  return [...chats, [actions, open]];
 }
 
-/** Tells every staff member about a new request, with buttons to chat and to open the admin screen. */
-export async function notifyNewBooking(b: Booking): Promise<void> {
+/** Formats the staff alert body for a booking, optionally with a decision line once handled. */
+export function bookingAlertText(b: Booking, statusLine?: string): string {
   const d = describe(b);
   const contact = b.telegramUsername ? `@${escapeHtml(b.telegramUsername)}` : b.telegramUserId ? "Telegram, no username" : "no Telegram";
-  const text = [
+  return [
     `🆕 <b>New booking request</b> ${b.code}`,
     `${escapeHtml(d.branch)} · ${escapeHtml(d.field)}`,
     `🗓 ${d.when}`,
     `👤 ${escapeHtml(b.name)} · ${escapeHtml(b.phone)} · ${contact}`,
     `👥 ${b.players} players · ${formatUsd(b.priceUsd)}`,
     b.note ? `📝 ${escapeHtml(b.note)}` : "",
+    statusLine ?? "",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Tells every staff member about a new request, with buttons to confirm/decline, chat, and open the admin screen. */
+export async function notifyNewBooking(b: Booking): Promise<void> {
+  const text = bookingAlertText(b);
   const keyboards = newBookingKeyboards(b);
   await Promise.all(
     [...adminIds()].map(async (id) => {

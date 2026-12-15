@@ -95,26 +95,54 @@ export interface InlineButton {
   text: string;
   url?: string;
   web_app?: { url: string };
+  callback_data?: string;
 }
 
-/** Sends a bot message. Best effort: failures are logged, never thrown. Resolves true when Telegram accepted it. */
-export async function sendMessage(chatId: string, text: string, buttons?: InlineButton[][]): Promise<boolean> {
+async function callTelegram(method: string, payload: Record<string, unknown>): Promise<boolean> {
   const token = botToken();
   if (!token) return false;
   try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}) }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10_000),
     });
     if (response.ok) return true;
-    console.error(JSON.stringify({ level: "warn", msg: "telegram_send_failed", status: response.status, body: (await response.text()).slice(0, 200) }));
+    console.error(JSON.stringify({ level: "warn", msg: "telegram_send_failed", method, status: response.status, body: (await response.text()).slice(0, 200) }));
     return false;
   } catch (error) {
-    console.error(JSON.stringify({ level: "warn", msg: "telegram_send_error", error: String(error) }));
+    console.error(JSON.stringify({ level: "warn", msg: "telegram_send_error", method, error: String(error) }));
     return false;
   }
+}
+
+/** Sends a bot message. Best effort: failures are logged, never thrown. Resolves true when Telegram accepted it. */
+export function sendMessage(chatId: string, text: string, buttons?: InlineButton[][]): Promise<boolean> {
+  return callTelegram("sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
+  });
+}
+
+/** Acknowledges an inline-button tap so Telegram stops its loading spinner. */
+export function answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean> {
+  return callTelegram("answerCallbackQuery", { callback_query_id: callbackQueryId, ...(text ? { text } : {}) });
+}
+
+/** Updates an existing bot message (e.g. replaces Confirm/Decline buttons after a staff decision). */
+export function editMessageText(chatId: string, messageId: number, text: string, buttons?: InlineButton[][]): Promise<boolean> {
+  return callTelegram("editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
+  });
 }
 
 export const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

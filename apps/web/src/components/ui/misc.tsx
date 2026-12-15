@@ -5,8 +5,16 @@ import { Switch as SwitchPrimitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-export function Spinner({ className, ...props }: ComponentProps<"svg">) {
-  return <Loader2 role="status" aria-label="Loading" className={cn("size-4 animate-spin", className)} {...props} />;
+export function Spinner({ className, label, ...props }: ComponentProps<"svg"> & { label?: string }) {
+  return (
+    <Loader2
+      role={label ? "status" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn("size-4 animate-spin", className)}
+      {...props}
+    />
+  );
 }
 
 export function Switch({ className, ...props }: ComponentProps<typeof SwitchPrimitive.Root>) {

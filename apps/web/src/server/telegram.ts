@@ -145,4 +145,27 @@ export function editMessageText(chatId: string, messageId: number, text: string,
   });
 }
 
+/** Sends a text/CSV file to a Telegram chat via multipart/form-data. */
+export async function sendDocument(chatId: string, filename: string, content: string, caption?: string): Promise<boolean> {
+  const token = botToken();
+  if (!token) return false;
+  try {
+    const form = new FormData();
+    form.set("chat_id", chatId);
+    form.set("document", new Blob([content], { type: "text/csv;charset=utf-8" }), filename);
+    if (caption) form.set("caption", caption);
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.ok) return true;
+    console.error(JSON.stringify({ level: "warn", msg: "telegram_send_failed", method: "sendDocument", status: response.status, body: (await response.text()).slice(0, 200) }));
+    return false;
+  } catch (error) {
+    console.error(JSON.stringify({ level: "warn", msg: "telegram_send_error", method: "sendDocument", error: String(error) }));
+    return false;
+  }
+}
+
 export const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

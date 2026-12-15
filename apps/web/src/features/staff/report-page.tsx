@@ -39,7 +39,8 @@ function ReportBoard() {
   const download = async () => {
     setSaving(true);
     try {
-      await client.admin.reportCsv(range, branch);
+      const how = await client.admin.reportCsv(range, branch);
+      if (how === "telegram") toast.success(t("csvSent"));
     } catch {
       toast.error(t("csvFailed"));
     } finally {

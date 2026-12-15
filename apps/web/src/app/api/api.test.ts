@@ -137,6 +137,19 @@ describe("GET /api/admin/report", () => {
     expect(csv.headers.get("content-type")).toContain("text/csv");
     expect(await csv.text()).toMatch(/^code,date,start/);
   });
+
+  it("POST /api/admin/report sends the CSV document to the staff member on Telegram", async () => {
+    const { POST: sendReport } = await import("./admin/report/route");
+    const calls: { url: string; body: unknown }[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: { body?: unknown }) => {
+      calls.push({ url, body: init?.body });
+      return new Response('{"ok":true}');
+    }) as typeof fetch;
+    expect((await sendReport(request("/api/admin/report", { method: "POST", tg: stranger, body: { range: "week", branch: "all" } }))).status).toBe(403);
+    const res = await sendReport(request("/api/admin/report", { method: "POST", tg: staff, body: { range: "week", branch: "all" } }));
+    expect(res.status).toBe(200);
+    expect(calls.some((c) => c.url.endsWith("/sendDocument") && c.body instanceof FormData)).toBe(true);
+  });
 });
 
 describe("My bookings", () => {

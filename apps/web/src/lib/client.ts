@@ -3,7 +3,7 @@
 import type { Booking, BookingRequest, BookingStatus, CustomerHistory, TakenSlot } from "./booking-rules";
 import type { AllSettings, BranchSettings } from "./branch-settings";
 import type { Report, ReportRange } from "./report";
-import { telegramInitData } from "./telegram-webapp";
+import { getMiniApp, telegramInitData } from "./telegram-webapp";
 
 export class HttpError extends Error {
   constructor(
@@ -60,8 +60,12 @@ export const client = {
     cancelSeries: (id: string) => call<{ booking: Booking; cancelled: number }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { status: "cancelled", series: true } }),
     saveSettings: (slug: string, settings: BranchSettings) => call<{ settings: BranchSettings }>(`/api/admin/settings/${encodeURIComponent(slug)}`, { method: "PUT", body: settings }).then((r) => r.settings),
     report: (range: ReportRange, branch: string) => call<Report>(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}`),
-    /** The period's bookings as a CSV file, fetched with the Telegram identity and saved by the browser. */
-    reportCsv: async (range: ReportRange, branch: string): Promise<void> => {
+    /** Sends the CSV to the staff member's Telegram chat inside the Mini App, or downloads it in a browser. */
+    reportCsv: async (range: ReportRange, branch: string): Promise<"telegram" | "download"> => {
+      if (getMiniApp()) {
+        await call<{ ok: true; filename: string }>("/api/admin/report", { method: "POST", body: { range, branch } });
+        return "telegram";
+      }
       const initData = telegramInitData();
       const response = await fetch(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}&format=csv`, { headers: initData ? { "x-telegram-init-data": initData } : {}, cache: "no-store" }).catch(() => null);
       if (!response?.ok) throw new HttpError(response?.status ?? 0, "unavailable");
@@ -72,6 +76,7 @@ export const client = {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return "download";
     },
     setNoShow: (id: string, noShow: boolean) => call<{ booking: Booking }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { noShow } }).then((r) => r.booking),
     setStatus: (id: string, status: BookingStatus) => call<{ booking: Booking }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { status } }).then((r) => r.booking),

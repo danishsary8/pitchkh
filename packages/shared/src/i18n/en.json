@@ -344,6 +344,7 @@
       "waiting": "{pending} waiting · {cancelled} cancelled · {noShows} no-show",
       "empty": "No confirmed bookings in this period yet.",
       "csv": "Download CSV",
+      "csvSent": "CSV sent to your Telegram chat.",
       "csvFailed": "Couldn't download the file.",
       "note": "Revenue counts confirmed bookings by the day they are played."
     },

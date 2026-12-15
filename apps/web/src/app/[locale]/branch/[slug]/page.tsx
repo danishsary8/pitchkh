@@ -6,6 +6,9 @@ import { BranchBooking } from "@/features/book/branch-booking";
 import { routing } from "@/i18n/routing";
 import { BRANCHES, branchName, findBranch } from "@/lib/branches";
 
+// Always render with fresh Phnom Penh dates so bookableDates() never mismatches SSR vs client hydration.
+export const dynamic = "force-dynamic";
+
 export function generateStaticParams() {
   return BRANCHES.map((b) => ({ slug: b.slug }));
 }

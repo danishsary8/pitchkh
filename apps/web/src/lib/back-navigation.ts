@@ -5,6 +5,7 @@
  */
 export function parentOf(pathname: string): string | null {
   if (pathname === "/" || pathname === "") return null;
-  // Every page today hangs off the home page (branches, staff, terms, privacy, credits).
+  if (pathname.startsWith("/admin/")) return "/admin";
+  // Every other page today hangs off the home page (branches, staff, terms, privacy, credits).
   return "/";
 }

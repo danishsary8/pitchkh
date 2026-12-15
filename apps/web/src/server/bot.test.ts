@@ -25,15 +25,17 @@ describe("replyTo", () => {
     expect(await replyTo("just chatting", "111", getStore(), NOW)).toBeNull();
   });
 
-  it("/today lists every branch's live bookings, escaped, with the confirmed total", async () => {
+  it("/today lists every branch's live bookings, escaped, with the confirmed total (excluding no-shows)", async () => {
     const store = getStore();
     await store.create({ ...base, date: "2026-12-01", startMin: 1080, endMin: 1140, status: "confirmed", telegramUserId: null });
+    const ns = await store.create({ ...base, fieldId: "sen-sok-f3", date: "2026-12-01", startMin: 1080, endMin: 1140, status: "confirmed", telegramUserId: null });
+    await store.setNoShow(ns.id, true);
     await store.create({ ...base, fieldId: "sen-sok-f2", date: "2026-12-01", startMin: 1080, endMin: 1140, status: "cancelled", telegramUserId: null });
     const reply = await replyTo("/today", "111", store, NOW);
-    expect(reply?.text).toContain("1 booking");
+    expect(reply?.text).toContain("2 bookings");
     expect(reply?.text).toContain("18:00–19:00");
     expect(reply?.text).toContain("Sok &lt;Dara&gt;");
-    expect(reply?.text).toContain("$25");
+    expect(reply?.text).toContain("Confirmed: $25");
     expect(reply?.buttons?.[0]?.[0]?.web_app?.url).toContain("/en/admin?date=2026-12-01");
   });
 

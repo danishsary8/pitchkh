@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Check, Lock, Plus, Settings, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link } from "@/components/common/link";
 import { Price } from "@/components/common/price";
@@ -19,7 +19,7 @@ import { useBranches } from "@/lib/use-branches";
 import { client, HttpError } from "@/lib/client";
 import { useDates } from "@/lib/format";
 import { qk } from "@/lib/query";
-import { getMiniApp } from "@/lib/telegram-webapp";
+import { getMiniApp, isTelegramScriptSettled, subscribeTelegramReady, telegramInitData } from "@/lib/telegram-webapp";
 import { cn } from "@/lib/utils";
 import { AddBookingSheet } from "./add-booking";
 import { ContactButtons } from "./contact-buttons";
@@ -36,12 +36,16 @@ export function AdminPage() {
   );
 }
 
+const getTelegramReady = () => isTelegramScriptSettled() || !!telegramInitData();
+const serverNotReady = () => false;
+
 /** Shows its children only to staff; everyone else gets the locked screen. */
 export function StaffGate({ children }: { children: ReactNode }) {
   const t = useTranslations("staff");
-  const me = useQuery({ queryKey: qk.adminMe, queryFn: client.admin.me, retry: false, staleTime: Infinity });
+  const ready = useSyncExternalStore(subscribeTelegramReady, getTelegramReady, serverNotReady);
+  const me = useQuery({ queryKey: qk.adminMe, queryFn: client.admin.me, enabled: ready, retry: false, staleTime: Infinity });
 
-  if (me.isPending) return <Skeleton className="mx-4 mt-6 h-40 rounded-2xl" />;
+  if (!ready || me.isPending) return <Skeleton className="mx-4 mt-6 h-40 rounded-2xl" />;
   if (me.isError) {
     const code = me.error instanceof HttpError ? me.error.code : "unavailable";
     if (code === "unavailable" || code === "network") return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
@@ -77,11 +81,16 @@ function Board() {
 
   const data = useQuery({ queryKey: qk.admin(branchSlug, date), queryFn: () => client.admin.day(branchSlug, date), refetchInterval: 20_000 });
 
+  const invalidateBookings = () => {
+    void queryClient.invalidateQueries({ queryKey: ["admin", "day"] });
+    void queryClient.invalidateQueries({ queryKey: ["taken"] });
+  };
+
   const status = useMutation({
     mutationFn: ({ id, next }: { id: string; next: BookingStatus }) => client.admin.setStatus(id, next),
     onSuccess: (booking) => {
       toast.success(t(`staff.toast.${booking.status}`, { code: booking.code }));
-      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+      invalidateBookings();
     },
     onError: (error) => toast.error(error instanceof HttpError && error.code === "slot_taken" ? t("staff.toast.clash") : t("book.errors.unavailable")),
   });
@@ -90,7 +99,7 @@ function Board() {
     mutationFn: (id: string) => client.admin.cancelSeries(id),
     onSuccess: (r) => {
       toast.success(t("staff.repeat.cancelled", { count: r.cancelled }));
-      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+      invalidateBookings();
     },
     onError: () => toast.error(t("book.errors.unavailable")),
   });
@@ -98,7 +107,7 @@ function Board() {
     mutationFn: ({ id, value }: { id: string; value: boolean }) => client.admin.setNoShow(id, value),
     onSuccess: (booking) => {
       toast.success(t(booking.noShow ? "staff.noShow.marked" : "staff.noShow.unmarked", { code: booking.code }));
-      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+      invalidateBookings();
     },
     onError: () => toast.error(t("book.errors.unavailable")),
   });
@@ -126,7 +135,10 @@ function Board() {
               {t("staff.reportLink")}
             </Link>
           </Button>
-          <Button size="sm" onClick={() => setAdding({ fieldId: branch.fields[0]?.id ?? "", startMin: -1 })}>
+          <Button
+            size="sm"
+            onClick={() => setAdding({ fieldId: branch.fields.find((f) => f.status === "active")?.id ?? branch.fields[0]?.id ?? "", startMin: -1 })}
+          >
             <Plus />
             {t("staff.add")}
           </Button>
@@ -178,7 +190,7 @@ function Board() {
               description: skipped.length ? t("staff.repeat.skipped", { dates: skipped.map((d) => dates.day(d)).join(", ") }) : undefined,
               duration: skipped.length ? 10_000 : undefined,
             });
-            void queryClient.invalidateQueries({ queryKey: ["admin"] });
+            invalidateBookings();
           }}
         />
       ) : null}

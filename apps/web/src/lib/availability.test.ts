@@ -38,6 +38,9 @@ describe("pitchAvailability", () => {
     expect(pitchAvailability(all, taken, null, 120, options)[a!.id]).toBe("free");
     expect(pitchAvailability(all, taken, null, 120, [])[a!.id]).toBe("full");
   });
+  it("marks pitches full when the chosen start is no longer in options", () => {
+    expect(pitchAvailability(all, [], 1080, 120, [])[b!.id]).toBe("full");
+  });
 });
 
 describe("nextStep", () => {

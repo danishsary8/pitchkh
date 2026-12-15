@@ -9,14 +9,22 @@ import { checkAdmin } from "@/server/telegram";
 
 export const dynamic = "force-dynamic";
 
+const isValidIsoDate = (date: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  return parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d;
+};
+
 /** GET /api/admin/bookings?branch=&date= → that day's bookings, every upcoming request still waiting, and each customer's past record by phoneKey. */
 export async function GET(request: Request) {
   const check = checkAdmin(request);
   if (!check.ok) return fail(check.reason === "not_admin" ? 403 : 401, check.reason);
   const url = new URL(request.url);
-  const branch = findBranch(url.searchParams.get("branch") ?? "") ?? BRANCHES[0];
+  const branchParam = url.searchParams.get("branch");
+  const branch = branchParam ? findBranch(branchParam) : BRANCHES[0];
   const date = url.searchParams.get("date") ?? "";
-  if (!branch || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail(400, "invalid");
+  if (!branch || !isValidIsoDate(date)) return fail(400, "invalid");
   try {
     const store = getStore();
     const [day, pending] = await Promise.all([store.listDay(branch.slug, date), store.listPending(dateInPP(new Date()))]);
@@ -69,7 +77,11 @@ export async function POST(request: Request) {
         await make(date);
         created++;
       } catch (error) {
-        if (!(error instanceof SlotTakenError)) throw error;
+        if (!(error instanceof SlotTakenError)) {
+          // Roll back already-created weeks so a transient DB error doesn't leave a half-created series.
+          if (seriesId) await store.cancelSeries(seriesId, req.date).catch(() => undefined);
+          throw error;
+        }
         skipped.push(date);
       }
     }

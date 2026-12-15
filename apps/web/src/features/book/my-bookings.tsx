@@ -4,7 +4,7 @@ import { dateInPP } from "@pitchkh/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Ticket } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link } from "@/components/common/link";
 import { Price } from "@/components/common/price";
@@ -17,16 +17,20 @@ import { branchName, findBranch } from "@/lib/branches";
 import { client, HttpError, type MyBooking } from "@/lib/client";
 import { useDates } from "@/lib/format";
 import { qk } from "@/lib/query";
-import { telegramInitData } from "@/lib/telegram-webapp";
+import { isTelegramScriptSettled, subscribeTelegramReady, telegramInitData } from "@/lib/telegram-webapp";
 
 const badge = { pending: "warning", confirmed: "success", cancelled: "muted" } as const;
+const getTgStatus = () => (telegramInitData() ? "in" : isTelegramScriptSettled() ? "out" : "wait");
+const serverWait = () => "wait" as const;
 
 /** A Telegram customer's bookings: what's coming up, with cancel, and the last week. */
 export function MyBookings() {
   const t = useTranslations("my");
-  const inTelegram = typeof window !== "undefined" && !!telegramInitData();
+  const tg = useSyncExternalStore(subscribeTelegramReady, getTgStatus, serverWait);
+  const inTelegram = tg === "in";
   const data = useQuery({ queryKey: qk.my, queryFn: client.my.list, enabled: inTelegram, refetchInterval: 30_000 });
 
+  if (tg === "wait") return <Page><Skeleton className="h-40 rounded-2xl" /></Page>;
   if (!inTelegram) return <Page><EmptyState icon={<Ticket />} title={t("title")} body={t("notInTelegram")} /></Page>;
   if (data.isPending) return <Page><Skeleton className="h-40 rounded-2xl" /></Page>;
   if (data.isError) return <Page><ErrorState error={data.error} onRetry={() => void data.refetch()} /></Page>;
@@ -76,6 +80,7 @@ function Row({ booking: b, canCancel }: { booking: MyBooking; canCancel: boolean
     onSuccess: () => {
       toast.success(t("my.cancelled", { code: b.code }));
       void queryClient.invalidateQueries({ queryKey: qk.my });
+      void queryClient.invalidateQueries({ queryKey: qk.taken(b.branch, b.date) });
     },
     onError: (error) => toast.error(error instanceof HttpError && error.code === "started" ? t("my.tooLate") : t("book.errors.unavailable")),
   });

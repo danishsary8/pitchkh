@@ -30,6 +30,8 @@ export interface ConflictInput {
   blocks: readonly AvailabilityBlock[];
   /** Ignore this booking (used when rescheduling). */
   excludeBookingId?: string;
+  /** When provided, expired awaiting_payment holds are ignored. */
+  now?: Date;
 }
 
 export type Conflict = { kind: "booking"; bookingId: string } | { kind: "block"; blockId: string };
@@ -39,7 +41,7 @@ export function findConflict(input: ConflictInput): Conflict | null {
   const start = Date.parse(input.startAt);
   const end = Date.parse(input.endAt);
   for (const b of input.bookings) {
-    if (b.fieldId !== input.fieldId || b.id === input.excludeBookingId || !holdsSlot(b)) continue;
+    if (b.fieldId !== input.fieldId || b.id === input.excludeBookingId || !holdsSlot(b, input.now)) continue;
     if (rangesOverlap(start, end, Date.parse(b.startAt), Date.parse(b.endAt))) return { kind: "booking", bookingId: b.id };
   }
   for (const k of input.blocks) {

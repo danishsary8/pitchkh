@@ -29,8 +29,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const isStatic = url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/assets/") || url.pathname.startsWith("/_next/image");
-  if (isStatic) {
+  const isImmutable = url.pathname.startsWith("/_next/static/");
+  if (isImmutable) {
     event.respondWith(
       caches.open(VERSION).then(async (cache) => {
         const hit = await cache.match(request);
@@ -38,6 +38,24 @@ self.addEventListener("fetch", (event) => {
         const response = await fetch(request);
         if (response.ok) cache.put(request, response.clone());
         return response;
+      }),
+    );
+    return;
+  }
+
+  const isAsset = url.pathname.startsWith("/assets/") || url.pathname.startsWith("/_next/image");
+  if (isAsset) {
+    // Stale-while-revalidate so updated venue photos refresh without waiting for a SW version bump.
+    event.respondWith(
+      caches.open(VERSION).then(async (cache) => {
+        const hit = await cache.match(request);
+        const fresh = fetch(request)
+          .then((response) => {
+            if (response.ok) cache.put(request, response.clone());
+            return response;
+          })
+          .catch(() => null);
+        return hit || (await fresh) || Response.error();
       }),
     );
   }

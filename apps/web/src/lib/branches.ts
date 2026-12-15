@@ -115,4 +115,4 @@ export const findField = (branch: Branch, fieldId: string): Field | undefined =>
 
 export const branchName = (branch: Branch, locale: string): string => (locale === "km" ? branch.nameKm : branch.name);
 
-export const branchSports = (branch: Branch): Sport[] => [...new Set(branch.fields.map((f) => f.sport))];
+export const branchSports = (branch: Branch): Sport[] => [...new Set(branch.fields.filter((f) => f.status === "active").map((f) => f.sport))];

@@ -67,8 +67,10 @@ export const client = {
       if (!response?.ok) throw new HttpError(response?.status ?? 0, "unavailable");
       const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "pitchkh-report.csv";
       const url = URL.createObjectURL(await response.blob());
-      const a = Object.assign(document.createElement("a"), { href: url, download: name });
+      const a = Object.assign(document.createElement("a"), { href: url, download: name, style: "display:none" });
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     },
     setNoShow: (id: string, noShow: boolean) => call<{ booking: Booking }>(`/api/admin/bookings/${id}`, { method: "PATCH", body: { noShow } }).then((r) => r.booking),

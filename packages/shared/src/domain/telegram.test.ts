@@ -10,6 +10,12 @@ describe("toKhInternational", () => {
     expect(toKhInternational("012 345 678")).toBe("85512345678");
     expect(toKhInternational("(097) 123-4567")).toBe("855971234567");
   });
+  it("handles +855 with trunk 0, 00855, and foreign international numbers", () => {
+    expect(toKhInternational("+855 (0)12 345 678")).toBe("85512345678");
+    expect(toKhInternational("00855 12 345 678")).toBe("85512345678");
+    expect(toKhInternational("+66 81 234 5678")).toBe("66812345678");
+    expect(toKhInternational("+1 415 555 2671")).toBe("14155552671");
+  });
   it("rejects empty or too-short numbers", () => {
     expect(toKhInternational("")).toBeNull();
     expect(toKhInternational("12345")).toBeNull();

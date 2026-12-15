@@ -19,7 +19,9 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
   const t = useTranslations();
   const dates = useDates();
   const weekdays = useTranslations("calendar")("weekdays").split("|");
-  const [fieldId, setFieldId] = useState(initial.fieldId);
+  const activeFields = branch.fields.filter((f) => f.status === "active");
+  const initialFieldId = activeFields.some((f) => f.id === initial.fieldId) ? initial.fieldId : (activeFields[0]?.id ?? "");
+  const [fieldId, setFieldId] = useState(initialFieldId);
   const [duration, setDuration] = useState<number>(60);
   const times = startTimes(branch, duration).filter((m) => !isPast(date, m, new Date(), STAFF_GRACE_MIN));
   const [startMin, setStartMin] = useState(times.includes(initial.startMin) ? initial.startMin : (times[0] ?? -1));
@@ -29,17 +31,34 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
   const [repeatWeeks, setRepeatWeeks] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
 
+  const onDurationChange = (next: number) => {
+    setDuration(next);
+    const nextTimes = startTimes(branch, next).filter((m) => !isPast(date, m, new Date(), STAFF_GRACE_MIN));
+    if (!nextTimes.includes(startMin)) setStartMin(nextTimes[0] ?? -1);
+  };
+
   const save = useMutation({
     mutationFn: () => client.admin.create({ branch: branch.slug, fieldId, date, startMin, duration, name: name.trim(), phone: phone.trim(), players: 1, note: note.trim(), repeatWeeks }),
     onSuccess: onDone,
-    onError: (e) => setError(e instanceof HttpError && e.code === "slot_taken" ? t("staff.toast.clash") : e instanceof HttpError && e.code === "invalid" ? t("staff.addInvalid") : t("book.errors.unavailable")),
+    onError: (e) => {
+      const code = e instanceof HttpError ? e.code : "";
+      setError(
+        code === "slot_taken"
+          ? t("staff.toast.clash")
+          : ["invalid", "outside_hours", "past", "unknown_field", "bad_date", "too_many_players"].includes(code)
+            ? t("staff.addInvalid")
+            : t("book.errors.unavailable"),
+      );
+    },
   });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (save.isPending) return;
     setError(null);
+    if (!fieldId) return setError(t("staff.addInvalid"));
     if (!name.trim()) return setError(t("book.form.nameMissing"));
-    if (startMin < 0) return setError(t("book.branch.noTimes"));
+    if (startMin < 0 || !times.includes(startMin)) return setError(t("book.branch.noTimes"));
     save.mutate();
   };
 
@@ -50,7 +69,7 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
           <Field>
             <FieldLabel htmlFor="a-field">{t("staff.detail.place")}</FieldLabel>
             <Select id="a-field" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
-              {branch.fields.map((f) => <option key={f.id} value={f.id}>{f.name} · {f.format} · {t(`sport.${f.sport}`)}</option>)}
+              {activeFields.map((f) => <option key={f.id} value={f.id}>{f.name} · {f.format} · {t(`sport.${f.sport}`)}</option>)}
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
@@ -62,7 +81,7 @@ export function AddBookingSheet({ branch, date, initial, onClose, onDone }: { br
             </Field>
             <Field>
               <FieldLabel htmlFor="a-duration">{t("book.branch.duration")}</FieldLabel>
-              <Select id="a-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))} className="font-num">
+              <Select id="a-duration" value={duration} onChange={(e) => onDurationChange(Number(e.target.value))} className="font-num">
                 {DURATIONS.map((d) => <option key={d} value={d}>{t("common.minutes", { count: d })}</option>)}
               </Select>
             </Field>

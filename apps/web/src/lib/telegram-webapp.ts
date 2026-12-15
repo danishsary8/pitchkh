@@ -109,3 +109,25 @@ export function openTelegramLink(url: string): boolean {
   app.openTelegramLink(url);
   return true;
 }
+
+/**
+ * Lightweight readiness bus for telegram-web-app.js (which loads afterInteractive).
+ * Components that depend on initData or initDataUnsafe subscribe via subscribeTelegramReady.
+ */
+let scriptSettled = false;
+const listeners = new Set<() => void>();
+
+export function markTelegramReady(): void {
+  if (scriptSettled) return;
+  scriptSettled = true;
+  for (const fn of listeners) fn();
+}
+
+export function isTelegramScriptSettled(): boolean {
+  return scriptSettled || (typeof window !== "undefined" && !!window.Telegram?.WebApp);
+}
+
+export function subscribeTelegramReady(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}

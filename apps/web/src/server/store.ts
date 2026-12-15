@@ -34,8 +34,10 @@ export interface BookingStore {
   dueReminders(date: string, fromMin: number, toMin: number): Promise<Booking[]>;
   /** Marks a reminder sent. False if another run already claimed it. */
   claimReminder(id: string): Promise<boolean>;
+  /** Releases a claimed reminder when sending fails so the next cron run retries. */
+  unclaimReminder(id: string): Promise<void>;
   get(id: string): Promise<Booking | null>;
-  setStatus(id: string, status: BookingStatus): Promise<Booking | null>;
+  setStatus(id: string, status: BookingStatus, expectedStatus?: BookingStatus): Promise<Booking | null>;
   setNoShow(id: string, noShow: boolean): Promise<Booking | null>;
   /** Cancels the games of a weekly series played on or after `fromDate`. Returns the ones it cancelled. */
   cancelSeries(seriesId: string, fromDate: string): Promise<Booking[]>;
@@ -81,38 +83,46 @@ function memoryStore(): BookingStore {
       return sort([...rows.values()].filter((b) => b.telegramUserId === telegramUserId && b.date >= fromDate));
     },
     async dueReminders(date, fromMin, toMin) {
-      return sort([...rows.values()].filter((b) => b.status === "confirmed" && b.date === date && b.startMin >= fromMin && b.startMin < toMin && !reminded.has(b.id)));
+      return sort(
+        [...rows.values()].filter(
+          (b) => b.status === "confirmed" && b.source === "customer" && b.telegramUserId !== null && b.date === date && b.startMin >= fromMin && b.startMin < toMin && !reminded.has(b.id),
+        ),
+      );
     },
     async claimReminder(id) {
       if (reminded.has(id)) return false;
       reminded.add(id);
       return true;
     },
+    async unclaimReminder(id) {
+      reminded.delete(id);
+    },
     async get(id) {
       return rows.get(id) ?? null;
     },
-    async setStatus(id, status) {
+    async setStatus(id, status, expectedStatus) {
       const booking = rows.get(id);
       if (!booking) return null;
+      if (expectedStatus && booking.status !== expectedStatus) return null;
       if (status !== "cancelled" && booking.status === "cancelled") {
         const clash = [...rows.values()].some((b) => b.id !== id && live(b) && b.fieldId === booking.fieldId && b.date === booking.date && overlaps(b, booking));
         if (clash) throw new SlotTakenError();
       }
-      const next = { ...booking, status };
+      const next = { ...booking, status, noShow: status === "confirmed" ? booking.noShow : false };
       rows.set(id, next);
       return next;
     },
     async setNoShow(id, noShow) {
       const booking = rows.get(id);
-      if (!booking) return null;
+      if (!booking || (noShow && booking.status !== "confirmed")) return null;
       const next = { ...booking, noShow };
       rows.set(id, next);
       return next;
     },
     async cancelSeries(seriesId, fromDate) {
       const hit = [...rows.values()].filter((b) => b.seriesId === seriesId && b.date >= fromDate && b.status !== "cancelled");
-      for (const b of hit) rows.set(b.id, { ...b, status: "cancelled" });
-      return sort(hit.map((b) => ({ ...b, status: "cancelled" as const })));
+      for (const b of hit) rows.set(b.id, { ...b, status: "cancelled", noShow: false });
+      return sort(hit.map((b) => ({ ...b, status: "cancelled" as const, noShow: false })));
     },
     async history(phones, now = new Date()) {
       const want = new Set(phones.map(phoneKey).filter(Boolean));
@@ -214,6 +224,12 @@ function postgresStore(url: string): BookingStore {
   let ready: Promise<void> | null = null;
   const ensure = (): Promise<void> =>
     (ready ??= (async () => {
+      // Fast read-only probe so cold starts don't acquire ACCESS EXCLUSIVE locks via ALTER TABLE once initialized.
+      const check = (await sql.query(
+        `SELECT (to_regclass('branch_settings') IS NOT NULL
+          AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'bookings' AND column_name = 'series_id')) AS ok`,
+      )) as Row[];
+      if (check[0]?.ok === true) return;
       for (const statement of SCHEMA) await sql.query(statement);
     })().catch((error: unknown) => {
       ready = null;
@@ -257,22 +273,47 @@ function postgresStore(url: string): BookingStore {
       return (await q(`SELECT ${COLUMNS} FROM bookings WHERE date BETWEEN $1 AND $2 ORDER BY date, start_min`, [from, to])).map(toBooking);
     },
     async listByCustomer(telegramUserId, fromDate) {
-      return (await q(`SELECT ${COLUMNS} FROM bookings WHERE telegram_user_id = $1 AND date >= $2 ORDER BY date, start_min LIMIT 50`, [telegramUserId, fromDate])).map(toBooking);
+      // Prioritize active bookings inside the cap so cancelled rows never hide upcoming games, then sort chronologically.
+      return (
+        await q(
+          `SELECT * FROM (
+             SELECT ${COLUMNS} FROM bookings WHERE telegram_user_id = $1 AND date >= $2
+             ORDER BY (status = 'cancelled'), date, start_min LIMIT 100
+           ) t ORDER BY date, start_min`,
+          [telegramUserId, fromDate],
+        )
+      ).map(toBooking);
     },
     async dueReminders(date, fromMin, toMin) {
-      return (await q(`SELECT ${COLUMNS} FROM bookings WHERE status = 'confirmed' AND date = $1 AND start_min >= $2 AND start_min < $3 AND reminded_at IS NULL`, [date, fromMin, toMin])).map(toBooking);
+      return (
+        await q(
+          `SELECT ${COLUMNS} FROM bookings WHERE status = 'confirmed' AND source = 'customer' AND telegram_user_id IS NOT NULL AND date = $1 AND start_min >= $2 AND start_min < $3 AND reminded_at IS NULL`,
+          [date, fromMin, toMin],
+        )
+      ).map(toBooking);
     },
     async claimReminder(id) {
       // The WHERE makes this atomic: two overlapping runs can't both send.
       return (await q(`UPDATE bookings SET reminded_at = now() WHERE id = $1 AND reminded_at IS NULL RETURNING id`, [id])).length > 0;
     },
+    async unclaimReminder(id) {
+      await q(`UPDATE bookings SET reminded_at = NULL WHERE id = $1`, [id]);
+    },
     async get(id) {
       const rows = await q(`SELECT ${COLUMNS} FROM bookings WHERE id = $1`, [id]);
       return rows[0] ? toBooking(rows[0]) : null;
     },
-    async setStatus(id, status) {
+    async setStatus(id, status, expectedStatus) {
       try {
-        const rows = await q(`UPDATE bookings SET status = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`, [id, status]);
+        const rows = expectedStatus
+          ? await q(
+              `UPDATE bookings SET status = $2, no_show = CASE WHEN $2 = 'confirmed' THEN no_show ELSE false END, updated_at = now() WHERE id = $1 AND status = $3 RETURNING ${COLUMNS}`,
+              [id, status, expectedStatus],
+            )
+          : await q(
+              `UPDATE bookings SET status = $2, no_show = CASE WHEN $2 = 'confirmed' THEN no_show ELSE false END, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`,
+              [id, status],
+            );
         return rows[0] ? toBooking(rows[0]) : null;
       } catch (error) {
         if (isOverlap(error)) throw new SlotTakenError();
@@ -280,11 +321,14 @@ function postgresStore(url: string): BookingStore {
       }
     },
     async setNoShow(id, noShow) {
-      const rows = await q(`UPDATE bookings SET no_show = $2, updated_at = now() WHERE id = $1 RETURNING ${COLUMNS}`, [id, noShow]);
+      const rows = await q(
+        `UPDATE bookings SET no_show = $2, updated_at = now() WHERE id = $1 AND ($2 = false OR status = 'confirmed') RETURNING ${COLUMNS}`,
+        [id, noShow],
+      );
       return rows[0] ? toBooking(rows[0]) : null;
     },
     async cancelSeries(seriesId, fromDate) {
-      const rows = await q(`UPDATE bookings SET status = 'cancelled', updated_at = now() WHERE series_id = $1 AND date >= $2 AND status <> 'cancelled' RETURNING ${COLUMNS}`, [seriesId, fromDate]);
+      const rows = await q(`UPDATE bookings SET status = 'cancelled', no_show = false, updated_at = now() WHERE series_id = $1 AND date >= $2 AND status <> 'cancelled' RETURNING ${COLUMNS}`, [seriesId, fromDate]);
       return rows.map(toBooking).sort((a, b) => a.date.localeCompare(b.date));
     },
     async history(phones, now = new Date()) {
@@ -293,7 +337,10 @@ function postgresStore(url: string): BookingStore {
       // Same normalisation as phoneKey(), in SQL. Only games that have started count.
       const rows = await q(
         `SELECT k AS key, count(*) FILTER (WHERE NOT no_show) AS visits, count(*) FILTER (WHERE no_show) AS no_shows
-         FROM (SELECT regexp_replace(regexp_replace(phone, '\\D', '', 'g'), '^855', '0') AS k, no_show, date, start_min FROM bookings WHERE status = 'confirmed') t
+         FROM (
+           SELECT regexp_replace(regexp_replace(regexp_replace(phone, '\\D', '', 'g'), '^00', ''), '^8550?', '0') AS k, no_show, date, start_min
+           FROM bookings WHERE status = 'confirmed'
+         ) t
          WHERE k = ANY($1) AND (date + make_interval(mins => start_min)) <= ($2::timestamptz AT TIME ZONE 'Asia/Phnom_Penh')
          GROUP BY k`,
         [keys, now.toISOString()],

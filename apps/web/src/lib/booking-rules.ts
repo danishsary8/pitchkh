@@ -48,10 +48,17 @@ export interface Booking {
   seriesId: string | null;
 }
 
-/** One phone number however it was typed: "+855 12 345 678" and "012345678" match. */
+/** One phone number however it was typed: "+855 12 345 678", "+855 (0)12 345 678", "00855 12 345 678" and "012345678" match. */
 export const phoneKey = (phone: string): string => {
-  const digits = phone.replace(/\D/g, "");
-  return digits.startsWith("855") ? `0${digits.slice(3)}` : digits;
+  const trimmed = phone.trim();
+  const hasPlus = trimmed.startsWith("+");
+  let digits = trimmed.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("8550")) return `0${digits.slice(4)}`;
+  if (digits.startsWith("855")) return `0${digits.slice(3)}`;
+  if (!hasPlus && !digits.startsWith("0") && (digits.length === 8 || digits.length === 9)) return `0${digits}`;
+  return digits;
 };
 
 /** A customer's record with the business, matched by phone number. */
@@ -104,9 +111,12 @@ export function blockStarts(branch: Pick<Branch, "open" | "close">, duration: nu
  */
 export function isPast(date: string, startMin: number, now: Date = new Date(), graceMin = 0): boolean {
   const today = dateInPP(now);
-  if (date < today) return true;
+  const nowMin = minutesOf(timeInPP(now));
   if (date > today) return false;
-  return startMin + graceMin <= minutesOf(timeInPP(now));
+  if (date === today) return startMin + graceMin <= nowMin;
+  // Yesterday can still be within graceMin just after midnight (e.g. 23:00 start at 00:15 with 120m grace).
+  if (graceMin > 0 && date === addDays(today, -1)) return startMin + graceMin <= nowMin + 24 * 60;
+  return true;
 }
 
 /** How long after a start staff may still record a walk-in. */
@@ -147,15 +157,24 @@ export const AdminBookingRequest = BookingRequest.extend({
 /** The weekly repeat lengths staff can choose. */
 export const REPEAT_WEEKS = [1, 4, 8, 12] as const;
 
-export type RuleError = "unknown_field" | "bad_date" | "past" | "outside_hours" | "not_aligned";
+export type RuleError = "unknown_field" | "bad_date" | "past" | "outside_hours" | "not_aligned" | "too_many_players";
 
 /** Checks a request against the branch's calendar rules (not against other bookings). */
-export function checkRules(branch: Branch, req: Pick<BookingRequest, "fieldId" | "date" | "startMin" | "duration">, now: Date = new Date(), graceMin = 0): RuleError | null {
-  if (!branch.fields.some((f) => f.id === req.fieldId && f.status === "active")) return "unknown_field";
-  if (!bookableDates(now).includes(req.date)) return "bad_date";
+export function checkRules(
+  branch: Branch,
+  req: Pick<BookingRequest, "fieldId" | "date" | "startMin" | "duration"> & { players?: number },
+  now: Date = new Date(),
+  graceMin = 0,
+): RuleError | null {
+  const field = branch.fields.find((f) => f.id === req.fieldId && f.status === "active");
+  if (!field) return "unknown_field";
+  const dates = bookableDates(now);
+  const allowedDate = dates.includes(req.date) || (graceMin > 0 && req.date === addDays(dates[0]!, -1));
+  if (!allowedDate) return "bad_date";
   if (req.startMin % APP.slotMinutes !== 0) return "not_aligned";
   if (req.startMin < minutesOf(branch.open) || req.startMin + req.duration > minutesOf(branch.close)) return "outside_hours";
   if (isPast(req.date, req.startMin, now, graceMin)) return "past";
+  if (typeof req.players === "number" && req.players > field.maxPlayers) return "too_many_players";
   return null;
 }
 

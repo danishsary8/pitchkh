@@ -35,44 +35,47 @@ export function DayGrid({ branch, date, bookings, onOpen, onEmpty }: { branch: B
               </div>
             ))}
           </div>
-          {branch.fields.map((field) => (
-            <div key={field.id} className="flex border-b border-border last:border-b-0">
-              <div className="sticky left-0 z-10 flex w-28 shrink-0 flex-col justify-center bg-card px-3 py-2">
-                <span className="truncate text-sm font-bold">{field.name}</span>
-                <span className="font-num text-xs text-muted-foreground">{field.format}</span>
-              </div>
-              <div className="relative h-16 shrink-0" style={{ width }}>
-                {halves.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-label={t("addAt", { pitch: field.name, time: hhmm(m) })}
-                    disabled={isPast(date, m, new Date(), STAFF_GRACE_MIN)}
-                    onClick={() => onEmpty(field.id, m)}
-                    className="absolute inset-y-0 border-l border-border/50 outline-none hover:bg-secondary focus-visible:bg-secondary disabled:pointer-events-none"
-                    style={{ left: x(m), width: PX_PER_HOUR / 2 }}
-                  />
-                ))}
-                {live
-                  .filter((b) => b.fieldId === field.id)
-                  .map((b) => (
+          {branch.fields.map((field) => {
+            const closed = field.status !== "active";
+            return (
+              <div key={field.id} className={cn("flex border-b border-border last:border-b-0", closed && "opacity-55")}>
+                <div className="sticky left-0 z-10 flex w-28 shrink-0 flex-col justify-center bg-card px-3 py-2">
+                  <span className="truncate text-sm font-bold">{field.name}</span>
+                  <span className="font-num text-xs text-muted-foreground">{field.format}</span>
+                </div>
+                <div className="relative h-16 shrink-0" style={{ width }}>
+                  {halves.map((m) => (
                     <button
-                      key={b.id}
+                      key={m}
                       type="button"
-                      onClick={() => onOpen(b.id)}
-                      className={cn(
-                        "absolute inset-y-1.5 flex flex-col overflow-hidden rounded-lg px-2 py-1 text-left text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring",
-                        b.status === "pending" ? "bg-warning text-white" : "bg-primary text-primary-foreground",
-                      )}
-                      style={{ left: x(b.startMin) + 2, width: x(b.endMin) - x(b.startMin) - 4 }}
-                    >
-                      <span className="truncate font-bold">{b.name}</span>
-                      <span className="font-num truncate opacity-90">{hhmm(b.startMin)}–{hhmm(b.endMin)}</span>
-                    </button>
+                      aria-label={t("addAt", { pitch: field.name, time: hhmm(m) })}
+                      disabled={closed || isPast(date, m, new Date(), STAFF_GRACE_MIN)}
+                      onClick={() => onEmpty(field.id, m)}
+                      className="absolute inset-y-0 border-l border-border/50 outline-none hover:bg-secondary focus-visible:bg-secondary disabled:pointer-events-none"
+                      style={{ left: x(m), width: PX_PER_HOUR / 2 }}
+                    />
                   ))}
+                  {live
+                    .filter((b) => b.fieldId === field.id)
+                    .map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => onOpen(b.id)}
+                        className={cn(
+                          "absolute inset-y-1.5 flex flex-col overflow-hidden rounded-lg px-2 py-1 text-left text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring",
+                          b.status === "pending" ? "bg-warning text-white" : "bg-primary text-primary-foreground",
+                        )}
+                        style={{ left: x(b.startMin) + 2, width: x(b.endMin) - x(b.startMin) - 4 }}
+                      >
+                        <span className="truncate font-bold">{b.name}</span>
+                        <span className="font-num truncate opacity-90">{hhmm(b.startMin)}–{hhmm(b.endMin)}</span>
+                      </button>
+                    ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       {cancelled.length ? (

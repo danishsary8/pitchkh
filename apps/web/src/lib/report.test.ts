@@ -56,8 +56,10 @@ describe("change / csv", () => {
     expect(change(10, 0)).toBeNull();
     expect(change(150, 100)).toBe(50);
   });
-  it("quotes commas and guards formulas", () => {
-    const csv = reportCsv([b({ name: "=HYPERLINK(1)", note: "", phone: "012, 345" })]);
+  it("quotes commas, includes no_show, and guards formulas", () => {
+    const csv = reportCsv([b({ name: "=HYPERLINK(1)", note: "", phone: "012, 345", noShow: true })]);
+    expect(csv).toContain("status,no_show,source");
+    expect(csv).toContain("confirmed,yes,customer");
     expect(csv).toContain("'=HYPERLINK(1)");
     expect(csv).toContain('"012, 345"');
   });

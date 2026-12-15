@@ -66,7 +66,13 @@ function BranchForm({ branch, saved }: { branch: Branch; saved: BranchSettings }
   const tSport = useTranslations("sport");
   const queryClient = useQueryClient();
   const [form, setForm] = useState<BranchSettings>(saved);
+  const [prevSaved, setPrevSaved] = useState<BranchSettings>(saved);
   const [error, setError] = useState<string | null>(null);
+  if (saved !== prevSaved) {
+    const wasClean = JSON.stringify(form) === JSON.stringify(prevSaved);
+    setPrevSaved(saved);
+    if (wasClean) setForm(saved);
+  }
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
 
   // Warn before leaving with unsaved changes.
@@ -80,8 +86,11 @@ function BranchForm({ branch, saved }: { branch: Branch; saved: BranchSettings }
   const save = useMutation({
     mutationFn: () => client.admin.saveSettings(branch.slug, form),
     onSuccess: (settings) => {
+      setForm(settings);
+      setPrevSaved(settings);
       queryClient.setQueryData(qk.settings, (all: Record<string, BranchSettings> | undefined) => ({ ...all, [branch.slug]: settings }));
-      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "day"] });
+      void queryClient.invalidateQueries({ queryKey: ["taken"] });
       toast.success(t("saved"));
     },
     onError: (e) => setError(e instanceof HttpError && e.code === "invalid" ? t("invalid") : t("failed")),

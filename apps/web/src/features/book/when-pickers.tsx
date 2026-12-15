@@ -70,7 +70,7 @@ export function TimePicker({ duration, onDuration, options, value, onChange, sta
       ) : (
         <ScrollRow>
           {options.map((o) => (
-            <Chip key={o.startMin} active={o.startMin === value} disabled={o.freeCount === 0} onClick={() => onChange(o.startMin)} className="min-w-[7.5rem]">
+            <Chip key={o.startMin} active={o.startMin === value} disabled={o.freeCount === 0 && o.startMin !== value} onClick={() => onChange(o.startMin)} className="min-w-[7.5rem]">
               <span className="font-num text-base whitespace-nowrap">
                 {hhmm(o.startMin)}
                 <span className="opacity-60"> – </span>

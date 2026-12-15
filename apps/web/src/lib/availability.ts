@@ -37,12 +37,13 @@ export function timeOptions(branch: Branch, fields: readonly Field[], date: stri
  */
 export function pitchAvailability(fields: readonly Field[], taken: readonly TakenSlot[], start: number | null, duration: number, options: readonly TimeOption[]): Record<string, PitchAvailability> {
   const states: Record<string, PitchAvailability> = {};
+  const startValid = start !== null && options.some((o) => o.startMin === start);
   for (const f of fields) {
     if (f.status !== "active") {
       states[f.id] = "full";
       continue;
     }
-    const free = start !== null ? isFieldFree(taken, f.id, start, start + duration) : options.some((o) => isFieldFree(taken, f.id, o.startMin, o.endMin));
+    const free = start !== null ? startValid && isFieldFree(taken, f.id, start, start + duration) : options.some((o) => isFieldFree(taken, f.id, o.startMin, o.endMin));
     states[f.id] = free ? "free" : "full";
   }
   return states;

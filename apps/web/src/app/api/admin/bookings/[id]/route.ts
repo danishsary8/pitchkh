@@ -1,6 +1,8 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { BOOKING_STATUSES, isPast } from "@/lib/booking-rules";
+import { findField } from "@/lib/branches";
+import { liveBranch } from "@/server/branches";
 import { fail, json, log, readJson } from "@/server/http";
 import { notifyCustomer } from "@/server/notify";
 import { getStore, isUuid, SlotTakenError } from "@/server/store";
@@ -26,7 +28,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       // Only a confirmed game that has started can be a no-show.
       if (parsed.data.noShow && (before.status !== "confirmed" || !isPast(before.date, before.startMin))) return fail(409, "not_started");
       const marked = await store.setNoShow(id, parsed.data.noShow);
-      if (!marked) return fail(404, "not_found");
+      if (!marked) return fail(409, "not_started");
       log("info", "booking_no_show", { id, noShow: marked.noShow, by: check.user?.id ?? "local" });
       return json({ booking: marked });
     }
@@ -34,11 +36,23 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       // This game and every later one in the weekly series.
       const cancelled = await store.cancelSeries(before.seriesId, before.date);
       log("info", "series_cancelled", { series: before.seriesId, count: cancelled.length, by: check.user?.id ?? "local" });
-      return json({ booking: { ...before, status: "cancelled" }, cancelled: cancelled.length });
+      return json({ booking: { ...before, status: "cancelled", noShow: false }, cancelled: cancelled.length });
     }
     if (before.status === parsed.data.status) return json({ booking: before });
-    const booking = await store.setStatus(id, parsed.data.status);
-    if (!booking) return fail(404, "not_found");
+    if (before.status === "confirmed" && parsed.data.status === "pending") return fail(409, "invalid_transition");
+    if (before.status === "cancelled" && parsed.data.status !== "cancelled") {
+      if (isPast(before.date, before.startMin)) return fail(409, "past");
+      const branch = await liveBranch(before.branch);
+      const field = branch ? findField(branch, before.fieldId) : undefined;
+      if (!field || field.status !== "active") return fail(409, "unknown_field");
+    }
+    const booking = await store.setStatus(id, parsed.data.status, before.status);
+    if (!booking) {
+      // Another request changed the status concurrently; return the latest state without duplicate notifications.
+      const latest = await store.get(id);
+      if (!latest) return fail(404, "not_found");
+      return json({ booking: latest });
+    }
     log("info", "booking_status", { id, from: before.status, to: booking.status, by: check.user?.id ?? "local" });
     after(() => notifyCustomer(booking));
     return json({ booking });

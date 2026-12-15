@@ -64,8 +64,12 @@ describe("dates and the past", () => {
     expect(isPast("2026-11-28", 360, NOW)).toBe(false);
     expect(isPast("2026-11-26", 1200, NOW)).toBe(true);
   });
-  it("gives staff a grace period for walk-ins", () => {
+  it("gives staff a grace period for walk-ins, including across midnight", () => {
     expect(isPast("2026-11-27", 600, NOW, 120)).toBe(false);
+    // 2026-11-28 00:15 in Phnom Penh (UTC+7): 23:00 yesterday is 75 min ago (within 120m grace).
+    const afterMidnight = new Date("2026-11-27T17:15:00Z");
+    expect(isPast("2026-11-27", 23 * 60, afterMidnight, 120)).toBe(false);
+    expect(isPast("2026-11-27", 22 * 60, afterMidnight, 120)).toBe(true);
   });
 });
 
@@ -92,6 +96,19 @@ describe("checkRules", () => {
     [{ date: "2026-11-27", startMin: 540 }, "past"],
   ] as const)("rejects %o with %s", (change, error) => {
     expect(checkRules(branch, { ...base, ...change }, NOW)).toBe(error);
+  });
+  it("rejects players above the pitch limit", () => {
+    const tennis = branch.fields.find((f) => f.sport === "tennis")!;
+    expect(checkRules(branch, { ...base, fieldId: tennis.id, players: 5 }, NOW)).toBe("too_many_players");
+    expect(checkRules(branch, { ...base, fieldId: tennis.id, players: 4 }, NOW)).toBeNull();
+  });
+  it("allows yesterday late-night walk-ins within grace period", () => {
+    const toulKork = findBranch("toul-kork")!;
+    const afterMidnight = new Date("2026-11-27T17:15:00Z"); // 00:15 PP on 2026-11-28
+    expect(checkRules(toulKork, { fieldId: toulKork.fields[0]!.id, date: "2026-11-27", startMin: 22 * 60, duration: 60 }, afterMidnight, 120)).toBe("past");
+    expect(checkRules(toulKork, { fieldId: toulKork.fields[0]!.id, date: "2026-11-27", startMin: 22 * 60, duration: 60 }, new Date("2026-11-27T16:30:00Z"), 120)).toBeNull(); // 23:30 PP
+    const openLate = { ...toulKork, close: "24:00" };
+    expect(checkRules(openLate, { fieldId: openLate.fields[0]!.id, date: "2026-11-27", startMin: 23 * 60, duration: 60 }, afterMidnight, 120)).toBeNull();
   });
 });
 
@@ -136,6 +153,9 @@ describe("phoneKey", () => {
   it("matches local and international forms", async () => {
     const { phoneKey } = await import("./booking-rules");
     expect(phoneKey("+855 12 345 678")).toBe("012345678");
+    expect(phoneKey("+855 (0)12 345 678")).toBe("012345678");
+    expect(phoneKey("00855 12 345 678")).toBe("012345678");
+    expect(phoneKey("12 345 678")).toBe("012345678");
     expect(phoneKey("012-345-678")).toBe("012345678");
     expect(phoneKey("")).toBe("");
   });

@@ -51,6 +51,7 @@ export function BranchBooking({ slug }: { slug: string }) {
     setFormOpen(false);
     setDone(booking);
     void queryClient.invalidateQueries({ queryKey: qk.taken(branch.slug, date) });
+    void queryClient.invalidateQueries({ queryKey: qk.my });
     window.scrollTo({ top: 0 });
   };
 
@@ -114,7 +115,7 @@ export function BranchBooking({ slug }: { slug: string }) {
       <SummaryBar {...summary} />
 
       {field && start !== null ? (
-        <BookingForm open={formOpen} onOpenChange={setFormOpen} branch={branch} field={field} date={date} start={start} duration={duration} onBooked={onBooked} onTaken={onTaken} onError={onError} />
+        <BookingForm key={field.id} open={formOpen} onOpenChange={setFormOpen} branch={branch} field={field} date={date} start={start} duration={duration} onBooked={onBooked} onTaken={onTaken} onError={onError} />
       ) : null}
     </>
   );

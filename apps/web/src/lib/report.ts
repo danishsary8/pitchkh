@@ -146,11 +146,11 @@ export const change = (now: number, before: number): number | null => (before ==
 export function reportCsv(rows: readonly Booking[]): string {
   const cell = (v: string | number): string => {
     let s = String(v);
-    if (/^[=+\-@]/.test(s)) s = `'${s}`;
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ["code", "date", "start", "end", "branch", "pitch", "status", "source", "name", "phone", "players", "price_usd"];
+  const head = ["code", "date", "start", "end", "branch", "pitch", "status", "no_show", "source", "name", "phone", "players", "price_usd"];
   const hm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const body = rows.map((b) => [b.code, b.date, hm(b.startMin), hm(b.endMin), b.branch, b.fieldId, b.status, b.source, b.name, b.phone, b.players, b.priceUsd.toFixed(2)].map(cell).join(","));
+  const body = rows.map((b) => [b.code, b.date, hm(b.startMin), hm(b.endMin), b.branch, b.fieldId, b.status, b.noShow ? "yes" : "no", b.source, b.name, b.phone, b.players, b.priceUsd.toFixed(2)].map(cell).join(","));
   return [head.join(","), ...body].join("\r\n") + "\r\n";
 }

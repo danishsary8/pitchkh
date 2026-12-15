@@ -25,13 +25,26 @@ export async function readJson(request: Request, limit = 8_000): Promise<unknown
  */
 const hits = new Map<string, number[]>();
 export function rateLimited(request: Request, key: string, max: number, windowMs: number): boolean {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  // Prefer Vercel's trusted edge headers; fall back to rightmost X-Forwarded-For hop.
+  const ip =
+    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+    "local";
   const id = `${key}:${ip}`;
   const now = Date.now();
   const recent = (hits.get(id) ?? []).filter((t) => now - t < windowMs);
   recent.push(now);
   hits.set(id, recent);
-  if (hits.size > 5000) hits.clear();
+  if (hits.size > 5000) {
+    for (const [k, times] of hits) {
+      if (times.every((t) => now - t >= windowMs)) hits.delete(k);
+    }
+    if (hits.size > 5000) {
+      const oldest = hits.keys().next().value;
+      if (oldest !== undefined) hits.delete(oldest);
+    }
+  }
   return recent.length > max;
 }
 

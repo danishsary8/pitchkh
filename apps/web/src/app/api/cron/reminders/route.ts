@@ -33,10 +33,18 @@ export async function GET(request: Request) {
     // Games after midnight are left for the next day's runs; nobody needs a 2am reminder at midnight.
     const due = await store.dueReminders(today, nowMin, nowMin + REMIND_AHEAD_MIN);
     let sent = 0;
-    for (const b of due) {
-      if (!b.telegramUserId || b.source !== "customer") continue;
-      if (!(await store.claimReminder(b.id))) continue;
-      if (await notifyReminder(b)) sent++;
+    const BATCH = 5;
+    for (let i = 0; i < due.length; i += BATCH) {
+      const results = await Promise.all(
+        due.slice(i, i + BATCH).map(async (b) => {
+          if (!b.telegramUserId || b.source !== "customer") return false;
+          if (!(await store.claimReminder(b.id))) return false;
+          const ok = await notifyReminder(b);
+          if (!ok) await store.unclaimReminder(b.id);
+          return ok;
+        }),
+      );
+      sent += results.filter(Boolean).length;
     }
     log("info", "reminders_run", { due: due.length, sent });
     return json({ due: due.length, sent });

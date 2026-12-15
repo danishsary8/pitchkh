@@ -33,6 +33,8 @@ export const STAFF_COMMANDS = [
 
 const STATUS_ICON: Record<Booking["status"], string> = { pending: "🟡", confirmed: "🟢", cancelled: "⚪️" };
 const MAX_LINES = 40;
+/** Telegram rejects messages over 4,096 chars; leave comfortable headroom for footer & notice. */
+const MAX_CHARS = 3_700;
 
 const app = (path: string): InlineButton => ({ text: "", web_app: { url: `${siteUrl}/en${path}` } });
 const bookButton = (): InlineButton[] => [{ ...app("/"), text: "⚽ Book a pitch" }];
@@ -54,14 +56,22 @@ function dayText(title: string, date: string, rows: Booking[]): string {
     lines.push("", `<b>${escapeHtml(branch.name)}</b>`);
     for (const b of here) lines.push(`${STATUS_ICON[b.status]} ${hhmm(b.startMin)}–${hhmm(b.endMin)} ${escapeHtml(pitch(b))} · ${escapeHtml(b.name)}${b.seriesId ? " 🔁" : ""}`);
   }
-  const money = live.filter((b) => b.status === "confirmed").reduce((s, b) => s + b.priceUsd, 0);
-  lines.push("", `💵 Confirmed: ${formatUsd(money)}`);
-  return cap(lines);
+  const money = live.filter((b) => b.status === "confirmed" && !b.noShow).reduce((s, b) => s + b.priceUsd, 0);
+  return cap(lines, ["", `💵 Confirmed: ${formatUsd(money)}`]);
 }
 
-function cap(lines: string[]): string {
-  if (lines.length <= MAX_LINES) return lines.join("\n");
-  return [...lines.slice(0, MAX_LINES), `… and ${lines.length - MAX_LINES} more. Open the app for the full list.`].join("\n");
+function cap(lines: string[], footer: string[] = []): string {
+  const out: string[] = [];
+  let chars = 0;
+  let i = 0;
+  for (; i < lines.length && i < MAX_LINES; i++) {
+    const line = lines[i]!;
+    if (out.length > 0 && chars + line.length + 1 > MAX_CHARS) break;
+    out.push(line);
+    chars += line.length + 1;
+  }
+  if (i < lines.length) out.push(`… and ${lines.length - i} more. Open the app for the full list.`);
+  return [...out, ...footer].join("\n");
 }
 
 async function day(store: BookingStore, date: string, title: string): Promise<BotReply> {

@@ -19,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/assets/brand/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Find a venue", url: "/en/venues" },
-      { name: "My bookings", url: "/en/account/bookings" },
+      { name: "Find a venue", url: "/en" },
+      { name: "My bookings", url: "/en/my" },
     ],
   };
 }

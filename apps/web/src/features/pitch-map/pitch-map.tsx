@@ -56,7 +56,7 @@ export function PitchMap({ fields, selectedId, states, sport, onSelect, compact,
   const interactive = !!onSelect && !compact;
 
   const stateOf = (field: Field): PitchState => (field.status !== "active" ? "closed" : (states?.[field.id] ?? "free"));
-  const canPick = (field: Field): boolean => (!sport || field.sport === sport) && stateOf(field) !== "closed";
+  const canPick = (field: Field): boolean => (!sport || field.sport === sport) && stateOf(field) === "free";
 
   // Keyboard: the map is one Tab stop. Arrow keys move between pickable pitches in reading
   // order (top to bottom, then left to right); Enter or Space picks. Arrows only move focus,

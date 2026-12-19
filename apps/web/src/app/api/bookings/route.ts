@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { BookingRequest, checkRules, priceFor } from "@/lib/booking-rules";
 import { findField } from "@/lib/branches";
 import { liveBranch } from "@/server/branches";
-import { fail, json, log, rateLimited, readJson } from "@/server/http";
+import { fail, json, log, rateLimitedDurable, readJson } from "@/server/http";
 import { notifyNewBooking, notifyRequestReceived } from "@/server/notify";
 import { getStore, SlotTakenError } from "@/server/store";
 import { customerFromRequest } from "@/server/telegram";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** POST /api/bookings: a customer asks for a pitch. No account needed; it starts as "pending". */
 export async function POST(request: Request) {
-  if (rateLimited(request, "book", 10, 10 * 60_000)) return fail(429, "too_many");
+  if (await rateLimitedDurable(getStore(), request, "book", 10, 10 * 60_000)) return fail(429, "too_many");
   const parsed = BookingRequest.safeParse(await readJson(request));
   if (!parsed.success) return fail(400, "invalid", { fields: parsed.error.issues.map((i) => i.path.join(".")) });
   const req = parsed.data;

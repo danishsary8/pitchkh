@@ -46,3 +46,30 @@ describe("customer history (memory store)", () => {
     expect(await store.history(["012-999-111", ""])).toEqual({ "012999111": { visits: 1, noShows: 1 } });
   });
 });
+
+describe("durable rate limiting and code lookup (memory store)", () => {
+  it("enforces max hits per bucket and resets when the window expires", async () => {
+    const { getStore } = await import("./store");
+    const store = getStore();
+    expect(await store.hitRateLimit("test-bucket", 2, 1000)).toBe(false);
+    expect(await store.hitRateLimit("test-bucket", 2, 1000)).toBe(false);
+    expect(await store.hitRateLimit("test-bucket", 2, 1000)).toBe(true);
+    // Different bucket is unaffected.
+    expect(await store.hitRateLimit("other-bucket", 2, 1000)).toBe(false);
+    // Window reset.
+    expect(await store.hitRateLimit("exp-bucket", 1, -1)).toBe(false);
+    expect(await store.hitRateLimit("exp-bucket", 1, 1000)).toBe(false);
+  });
+
+  it("finds a booking by code regardless of case", async () => {
+    const { getStore } = await import("./store");
+    const store = getStore();
+    const created = await store.create({
+      branch: "sen-sok", fieldId: "code-f1", date: "2030-05-01", startMin: 600, endMin: 660,
+      status: "pending", name: "Lookup", phone: "012 345 678", players: 8, note: "", priceUsd: 20,
+      source: "customer", telegramUserId: null, telegramUsername: null,
+    });
+    expect((await store.findByCode(created.code.toLowerCase()))?.id).toBe(created.id);
+    expect(await store.findByCode("PK-ZZZZZ")).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { isPast } from "@/lib/booking-rules";
-import { fail, json, log, rateLimited } from "@/server/http";
+import { fail, json, log, rateLimitedDurable } from "@/server/http";
 import { notifyCustomerCancelled } from "@/server/notify";
 import { getStore, isUuid } from "@/server/store";
 import { customerFromRequest } from "@/server/telegram";
@@ -9,13 +9,13 @@ export const dynamic = "force-dynamic";
 
 /** DELETE /api/my/bookings/:id → the customer cancels their own booking before it starts. */
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (rateLimited(request, "my-cancel", 20, 10 * 60_000)) return fail(429, "too_many");
+  const store = getStore();
+  if (await rateLimitedDurable(store, request, "my-cancel", 20, 10 * 60_000)) return fail(429, "too_many");
   const me = customerFromRequest(request);
   if (!me) return fail(401, "not_in_telegram");
   const { id } = await params;
   if (!isUuid(id)) return fail(404, "not_found");
   try {
-    const store = getStore();
     const booking = await store.get(id);
     // Someone else's booking looks the same as a missing one.
     if (!booking || booking.telegramUserId !== me.id) return fail(404, "not_found");

@@ -37,6 +37,7 @@ export interface BookingStore {
   /** Releases a claimed reminder when sending fails so the next cron run retries. */
   unclaimReminder(id: string): Promise<void>;
   get(id: string): Promise<Booking | null>;
+  findByCode(code: string): Promise<Booking | null>;
   setStatus(id: string, status: BookingStatus, expectedStatus?: BookingStatus): Promise<Booking | null>;
   setNoShow(id: string, noShow: boolean): Promise<Booking | null>;
   /** Cancels the games of a weekly series played on or after `fromDate`. Returns the ones it cancelled. */
@@ -48,6 +49,8 @@ export interface BookingStore {
   /** The owner's saved branch settings (see lib/branch-settings.ts). */
   getSettings(): Promise<AllSettings>;
   saveSettings(slug: string, settings: BranchSettings): Promise<void>;
+  /** Increments a fixed-window rate-limit bucket; true when the caller is over `max`. */
+  hitRateLimit(bucket: string, max: number, windowMs: number): Promise<boolean>;
   ping(): Promise<void>;
 }
 
@@ -59,6 +62,8 @@ function memoryStore(): BookingStore {
   const reminded = new Set<string>();
   const gs = globalThis as unknown as { __pitchkhSettings?: AllSettings };
   const settings = (gs.__pitchkhSettings ??= {});
+  const gr = globalThis as unknown as { __pitchkhRateLimits?: Map<string, { count: number; resetAt: number }> };
+  const limits = (gr.__pitchkhRateLimits ??= new Map());
   const live = (b: Booking): boolean => b.status !== "cancelled";
   const sort = (list: Booking[]): Booking[] => list.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
   return {
@@ -101,6 +106,11 @@ function memoryStore(): BookingStore {
     },
     async get(id) {
       return rows.get(id) ?? null;
+    },
+    async findByCode(code) {
+      const target = code.trim().toUpperCase();
+      if (!target) return null;
+      return [...rows.values()].find((b) => b.code.toUpperCase() === target) ?? null;
     },
     async setStatus(id, status, expectedStatus) {
       const booking = rows.get(id);
@@ -148,6 +158,20 @@ function memoryStore(): BookingStore {
     async saveSettings(slug, value) {
       settings[slug] = structuredClone(value);
     },
+    async hitRateLimit(bucket, max, windowMs) {
+      const now = Date.now();
+      const entry = limits.get(bucket);
+      if (!entry || entry.resetAt <= now) {
+        limits.set(bucket, { count: 1, resetAt: now + windowMs });
+        if (limits.size > 5000) {
+          for (const [k, v] of limits) if (v.resetAt <= now) limits.delete(k);
+        }
+        return 1 > max;
+      }
+      if (entry.count >= max) return true;
+      entry.count += 1;
+      return false;
+    },
     async ping() {},
   };
 }
@@ -193,6 +217,12 @@ export const SCHEMA = [
     data jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    bucket text PRIMARY KEY,
+    count int NOT NULL,
+    reset_at timestamptz NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at)`,
 ];
 
 type Row = Record<string, unknown>;
@@ -233,6 +263,7 @@ function postgresStore(url: string): BookingStore {
       // Fast read-only probe scoped to current_schema() so cold starts don't acquire ACCESS EXCLUSIVE locks once initialized.
       const check = (await sql.query(
         `SELECT (to_regclass('branch_settings') IS NOT NULL
+          AND to_regclass('rate_limits') IS NOT NULL
           AND to_regclass('bookings') IS NOT NULL
           AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('bookings') AND attname = 'series_id' AND NOT attisdropped)) AS ok`,
       )) as Row[];
@@ -310,6 +341,12 @@ function postgresStore(url: string): BookingStore {
       const rows = await q(`SELECT ${COLUMNS} FROM bookings WHERE id = $1`, [id]);
       return rows[0] ? toBooking(rows[0]) : null;
     },
+    async findByCode(code) {
+      const target = code.trim().toUpperCase();
+      if (!target) return null;
+      const rows = await q(`SELECT ${COLUMNS} FROM bookings WHERE upper(code) = $1 LIMIT 1`, [target]);
+      return rows[0] ? toBooking(rows[0]) : null;
+    },
     async setStatus(id, status, expectedStatus) {
       try {
         const rows = expectedStatus
@@ -371,6 +408,19 @@ function postgresStore(url: string): BookingStore {
     },
     async saveSettings(slug, value) {
       await q(`INSERT INTO branch_settings (slug, data) VALUES ($1, $2) ON CONFLICT (slug) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`, [slug, JSON.stringify(value)]);
+    },
+    async hitRateLimit(bucket, max, windowMs) {
+      const rows = await q(
+        `INSERT INTO rate_limits (bucket, count, reset_at)
+         VALUES ($1, 1, now() + ($2::bigint * interval '1 millisecond'))
+         ON CONFLICT (bucket) DO UPDATE SET
+           count = CASE WHEN rate_limits.reset_at <= now() THEN 1 ELSE rate_limits.count + 1 END,
+           reset_at = CASE WHEN rate_limits.reset_at <= now() THEN now() + ($2::bigint * interval '1 millisecond') ELSE rate_limits.reset_at END
+         RETURNING count`,
+        [bucket, Math.max(1000, Math.round(windowMs))],
+      );
+      if (Math.random() < 0.02) void q(`DELETE FROM rate_limits WHERE reset_at <= now()`).catch(() => undefined);
+      return Number(rows[0]?.count ?? 0) > max;
     },
     async ping() {
       await q(`SELECT 1`);

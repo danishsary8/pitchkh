@@ -45,3 +45,12 @@ CREATE TABLE IF NOT EXISTS branch_settings (
   data jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Shared fixed-window rate limits across serverless instances. Buckets store hashed keys, never raw IPs.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket text PRIMARY KEY,
+  count int NOT NULL,
+  reset_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at);

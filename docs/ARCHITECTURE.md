@@ -191,7 +191,4 @@ src/
 pnpm install
 pnpm dev            # http://localhost:3000
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
-node apps/web/scripts/render-assets.mjs     # re-render images / 3D posters
-node apps/web/scripts/screenshots.mjs       # 5-width screenshots + overflow check
-node apps/web/scripts/e2e-booking.mjs       # book -> pay -> receipt -> cancel
 ```

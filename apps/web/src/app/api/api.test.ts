@@ -345,3 +345,34 @@ describe("audit regressions", () => {
     expect(body.booking.seriesId).toBeNull();
   });
 });
+
+describe("web booking lookup and cancel", () => {
+  it("looks up and cancels a booking by code + normalized phone without exposing PII", async () => {
+    const { POST: lookup, DELETE: lookupCancel } = await import("./bookings/lookup/route");
+    const created = await (await post({ ...order, fieldId: "sen-sok-f2", phone: "012 345 678" })).json();
+    const code = created.booking.code as string;
+
+    // Wrong phone looks the same as missing code.
+    const wrong = await lookup(request("/api/bookings/lookup", { method: "POST", body: { code, phone: "099 999 999" }, ip: "10.5.0.1" }));
+    expect(wrong.status).toBe(404);
+
+    // Matching phone in international format works.
+    const ok = await lookup(request("/api/bookings/lookup", { method: "POST", body: { code: code.toLowerCase(), phone: "+855 12 345 678" }, ip: "10.5.0.2" }));
+    expect(ok.status).toBe(200);
+    const found = (await ok.json()).booking;
+    expect(found).toMatchObject({ code, branch: "sen-sok", fieldId: "sen-sok-f2", status: "pending" });
+    expect(found).not.toHaveProperty("phone");
+    expect(found).not.toHaveProperty("telegramUserId");
+    expect(found).not.toHaveProperty("name");
+
+    // Cancel requires matching phone.
+    const badCancel = await lookupCancel(request("/api/bookings/lookup", { method: "DELETE", body: { code, phone: "099 999 999" }, ip: "10.5.0.3" }));
+    expect(badCancel.status).toBe(404);
+
+    const goodCancel = await lookupCancel(request("/api/bookings/lookup", { method: "DELETE", body: { code, phone: "+855 (0)12 345 678" }, ip: "10.5.0.4" }));
+    expect(goodCancel.status).toBe(200);
+
+    const afterCancel = await (await lookup(request("/api/bookings/lookup", { method: "POST", body: { code, phone: "012345678" }, ip: "10.5.0.5" }))).json();
+    expect(afterCancel.booking.status).toBe("cancelled");
+  });
+});

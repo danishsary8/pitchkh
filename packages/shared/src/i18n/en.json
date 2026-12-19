@@ -408,6 +408,17 @@
     "confirmCancel": "Yes, cancel it",
     "keep": "Keep it",
     "cancelled": "{code} cancelled. The owner has been told.",
-    "tooLate": "This game has already started, so it can't be cancelled here."
+    "tooLate": "This game has already started, so it can't be cancelled here.",
+    "addToCalendar": "Add to calendar",
+    "lookup": {
+      "intro": "Booked on the website? Enter your booking code and phone number to view, add to your calendar, or cancel.",
+      "code": "Booking code",
+      "codePlaceholder": "PK-XXXXX",
+      "phone": "Phone number",
+      "find": "Find booking",
+      "notFound": "We couldn't find a booking with that code and phone number.",
+      "invalid": "Enter your booking code and phone number.",
+      "clear": "Look up another"
+    }
   }
 }

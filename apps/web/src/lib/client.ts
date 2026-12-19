@@ -45,10 +45,18 @@ export interface CreatedBooking {
   priceUsd: number;
 }
 
+export interface LookedUpBooking extends CreatedBooking {
+  players: number;
+}
+
 export const client = {
   taken: (branch: string, date: string) => call<{ taken: TakenSlot[] }>(`/api/branches/${encodeURIComponent(branch)}/taken?date=${date}`).then((r) => r.taken),
   book: (body: BookingRequest) => call<{ booking: CreatedBooking }>("/api/bookings", { method: "POST", body }).then((r) => r.booking),
   settings: () => call<{ settings: AllSettings }>("/api/branches").then((r) => r.settings),
+  lookup: {
+    find: (code: string, phone: string) => call<{ booking: LookedUpBooking }>("/api/bookings/lookup", { method: "POST", body: { code, phone } }).then((r) => r.booking),
+    cancel: (code: string, phone: string) => call<{ ok: true; booking: LookedUpBooking }>("/api/bookings/lookup", { method: "DELETE", body: { code, phone } }).then((r) => r.booking),
+  },
   my: {
     list: () => call<{ bookings: MyBooking[] }>("/api/my/bookings").then((r) => r.bookings),
     cancel: (id: string) => call<{ ok: true }>(`/api/my/bookings/${id}`, { method: "DELETE" }),

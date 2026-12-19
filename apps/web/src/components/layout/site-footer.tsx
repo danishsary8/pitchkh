@@ -15,6 +15,7 @@ export function SiteFooter() {
           <div className="grid grid-cols-1 gap-x-10 gap-y-6 text-[0.95rem]">
             <nav aria-label={t("footer.company")} className="flex flex-col gap-1">
               <h2 className="mb-1 font-bold">{t("footer.company")}</h2>
+              <Link className="py-1.5 opacity-80 hover:opacity-100" href="/my">{t("my.title")}</Link>
               <Link className="py-1.5 opacity-80 hover:opacity-100" href="/terms">{t("footer.terms")}</Link>
               <Link className="py-1.5 opacity-80 hover:opacity-100" href="/privacy">{t("footer.privacy")}</Link>
               <Link className="py-1.5 opacity-80 hover:opacity-100" href="/credits">{t("footer.credits")}</Link>

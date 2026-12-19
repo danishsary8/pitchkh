@@ -1,13 +1,14 @@
 "use client";
 
 import { formatUsd } from "@pitchkh/shared";
-import { CheckCircle2 } from "lucide-react";
+import { CalendarPlus, CheckCircle2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/components/common/link";
 import { Price } from "@/components/common/price";
 import { Button } from "@/components/ui/button";
 import { hhmm } from "@/lib/booking-rules";
 import { type Branch, branchName } from "@/lib/branches";
+import { downloadBookingIcs } from "@/lib/calendar-ics";
 import type { CreatedBooking } from "@/lib/client";
 import { useDates } from "@/lib/format";
 import { getMiniApp } from "@/lib/telegram-webapp";
@@ -64,12 +65,31 @@ export function BookingDone({ branch, booking, onAgain }: { branch: Branch; book
 
       <div className="flex flex-col gap-2">
         <OwnerChatButton size="lg" variant="default" message={message} />
+        <Button
+          size="lg"
+          variant="secondary"
+          onClick={() =>
+            downloadBookingIcs({
+              code: booking.code,
+              branchName: branchName(branch, locale),
+              fieldName: field?.name ?? "",
+              address: branch.address,
+              mapsUrl: branch.mapsUrl,
+              date: booking.date,
+              startMin: booking.startMin,
+              endMin: booking.endMin,
+              priceUsd: booking.priceUsd,
+              status: booking.status,
+            })
+          }
+        >
+          <CalendarPlus />
+          {t("my.addToCalendar")}
+        </Button>
         <Button size="lg" variant="secondary" onClick={onAgain}>{t("book.done.again")}</Button>
-        {inTelegram ? (
-          <Button asChild variant="ghost">
-            <Link href="/my">{t("my.title")}</Link>
-          </Button>
-        ) : null}
+        <Button asChild variant="ghost">
+          <Link href="/my">{t("my.title")}</Link>
+        </Button>
         <Button asChild variant="ghost">
           <Link href="/">{t("book.branch.allBranches")}</Link>
         </Button>

@@ -11,11 +11,11 @@
  * every screen has `phone` set and `desktop: ""`. See README step 4 for the
  * one-line change that shows a phone-only screen.
  *
- * Every number below was checked against the code on 27 Nov 2026:
+ * Every number below was checked against the code on 19 Dec 2026:
  *   3 branches × 8 pitches = 24 pitches (apps/web/src/lib/branches.ts),
- *   104 automated tests passing (71 web + 33 shared),
- *   7 REST endpoints under apps/web/src/app/api,
- *   241 interface strings in both en.json and km.json,
+ *   158 automated tests passing (124 web + 34 shared),
+ *   15 REST endpoints under apps/web/src/app/api,
+ *   330 interface strings in both en.json and km.json,
  *   4 game lengths (1h, 1h30, 2h, 3h), bookable up to 14 days ahead.
  */
 
@@ -167,8 +167,8 @@ export const pitchkhProject = {
     stats: [
       { value: 24, label: "pitches on the map" },
       { value: 3, label: "branches" },
-      { value: 104, label: "automated tests" },
-      { value: 241, label: "strings in Khmer" },
+      { value: 158, label: "automated tests" },
+      { value: 330, label: "strings in Khmer" },
     ],
 
     // Left empty on purpose (no "How I built it" section).
@@ -180,8 +180,6 @@ export const pitchkhProject = {
     next: [
       "Real branch details, photos and prices",
       "Deposit with KHQR to hold a slot",
-      "Match-day reminders from the Telegram bot",
-      "\"My bookings\" for customers, and weekly reports for the owner",
     ],
   },
 } as const;

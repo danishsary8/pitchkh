@@ -76,16 +76,14 @@ the owner gets every request as a message, and the day's pitches sit on one time
 
 **Facts row:** Solo · AI-assisted · Live on Telegram · English · ខ្មែរ · No sign-up.
 
-**Numbers** (checked against the code on 27 Nov 2026): 24 pitches on the map (3 branches × 8) ·
-3 branches · 104 automated tests passing (71 web + 33 shared) · 241 interface strings in both
-English and Khmer. Other true numbers if you prefer: 7 REST endpoints, 4 game lengths, bookable 14
+**Numbers** (checked against the code on 19 Dec 2026): 24 pitches on the map (3 branches × 8) ·
+3 branches · 158 automated tests passing (124 web + 34 shared) · 330 interface strings in both
+English and Khmer. Other true numbers if you prefer: 15 REST endpoints, 4 game lengths, bookable 14
 days ahead.
 
 **Future development plan**
 - Real branch details, photos and prices
 - Deposit with KHQR to hold a slot
-- Match-day reminders from the Telegram bot
-- "My bookings" for customers, and weekly reports for the owner
 
 ## Screens
 

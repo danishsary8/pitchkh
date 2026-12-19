@@ -98,3 +98,18 @@ describe("notifyReminder", () => {
     expect(sent[0]?.text).toContain("Game today at 18:00");
   });
 });
+
+describe("notifyRequestReceived", () => {
+  it("acknowledges a new booking request only for Telegram customers", async () => {
+    process.env.TELEGRAM_BOT_TOKEN = "123:TEST";
+    const sent: Sent[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: { body: string }) => (sent.push(JSON.parse(init.body)), new Response("{}"))));
+    const { notifyRequestReceived } = await import("./notify");
+    await notifyRequestReceived(booking);
+    await notifyRequestReceived({ ...booking, source: "admin" });
+    await notifyRequestReceived({ ...booking, telegramUserId: null });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.chat_id).toBe("42");
+    expect(sent[0]?.text).toContain("Booking request sent");
+  });
+});

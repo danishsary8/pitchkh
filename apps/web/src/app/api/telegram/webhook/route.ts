@@ -44,8 +44,13 @@ export async function POST(request: Request) {
       await answerCallbackQuery(cb.id, result.answer);
       const chatId = cb.message.chat.id;
       const messageId = cb.message.message_id;
-      if (result.booking && chatId && messageId) {
-        const statusLine = result.booking.status === "confirmed" ? "✅ <b>Confirmed</b>" : result.booking.status === "cancelled" ? "❌ <b>Declined</b>" : undefined;
+      if (result.booking && result.booking.status !== "pending" && chatId && messageId) {
+        const statusLine =
+          result.booking.status === "confirmed"
+            ? "✅ <b>Confirmed</b>"
+            : result.changed
+              ? "❌ <b>Declined</b>"
+              : "❌ <b>Cancelled</b>";
         await editMessageText(String(chatId), messageId, bookingAlertText(result.booking, statusLine), [
           [{ text: "📋 Open bookings", web_app: { url: `${siteUrl}/en/admin?date=${result.booking.date}&branch=${result.booking.branch}` } }],
         ]);

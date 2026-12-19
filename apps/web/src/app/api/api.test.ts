@@ -9,8 +9,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 const TOKEN = "123:TEST";
 process.env.TELEGRAM_BOT_TOKEN = TOKEN;
 process.env.ADMIN_TELEGRAM_IDS = "111";
+const defaultFetch = vi.fn(async () => new Response("{}")) as typeof fetch;
 // No bot messages leave the test run.
-globalThis.fetch = vi.fn(async () => new Response("{}")) as typeof fetch;
+globalThis.fetch = defaultFetch;
 
 const { POST: book } = await import("./bookings/route");
 const { GET: taken } = await import("./branches/[slug]/taken/route");
@@ -35,6 +36,8 @@ const order = { branch: "sen-sok", fieldId: "sen-sok-f1", date: tomorrow, startM
 let ip = 0;
 beforeEach(() => {
   (globalThis as { __pitchkhBookings?: Map<string, unknown> }).__pitchkhBookings?.clear();
+  (globalThis as { __pitchkhRateLimits?: Map<string, { count: number; resetAt: number }> }).__pitchkhRateLimits?.clear();
+  globalThis.fetch = defaultFetch;
   ip += 1; // a fresh address per test keeps the rate limiter out of the way
 });
 const post = (body: unknown, tg?: string) => book(request("/api/bookings", { method: "POST", body, tg, ip: `10.1.0.${ip}` }));

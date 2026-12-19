@@ -62,7 +62,7 @@ export const client = {
     report: (range: ReportRange, branch: string) => call<Report>(`/api/admin/report?range=${range}&branch=${encodeURIComponent(branch)}`),
     /** Sends the CSV to the staff member's Telegram chat inside the Mini App, or downloads it in a browser. */
     reportCsv: async (range: ReportRange, branch: string): Promise<"telegram" | "download"> => {
-      if (getMiniApp()) {
+      if (getMiniApp() || telegramInitData()) {
         await call<{ ok: true; filename: string }>("/api/admin/report", { method: "POST", body: { range, branch } });
         return "telegram";
       }

@@ -184,7 +184,13 @@
     "home": {
       "title": "Book a pitch in a minute",
       "subtitle": "Football, volleyball and tennis. Pick a branch, a time and a pitch. No account needed.",
-      "branches": "Our branches",
+      "heroTitle": "Play tonight",
+      "heroSubtitle": "Football · Volleyball · Tennis",
+      "openNow": "{count} open now",
+      "findFree": "Find free",
+      "quickToday": "Today",
+      "quickTomorrow": "Tomorrow",
+      "branches": "Branches",
       "from": "from {price}/hr",
       "step": {
         "one": "Pick a time and a pitch",

@@ -27,7 +27,7 @@ const REFRESH_MS = 30_000;
  * Availability comes from GET /api/branches/:slug/taken; the server re-checks
  * everything on POST /api/bookings, so this screen only guides the choice.
  */
-export function BranchBooking({ slug }: { slug: string }) {
+export function BranchBooking({ slug, initialDate, initialDuration, initialStart }: { slug: string; initialDate?: string; initialDuration?: number; initialStart?: number }) {
   // The page only renders this for a known slug (it 404s otherwise).
   const live = useBranch(slug);
   const branch = live.branch as Branch;
@@ -35,7 +35,10 @@ export function BranchBooking({ slug }: { slug: string }) {
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
   const days = useMemo(() => bookableDates(), []);
-  const [selection, dispatch] = useReducer(selectionReducer, days[0] ?? "", initialSelection);
+  const seedDate = initialDate && days.includes(initialDate) ? initialDate : (days[0] ?? "");
+  const [selection, dispatch] = useReducer(selectionReducer, seedDate, (d) =>
+    initialSelection(d, { duration: initialDuration, start: initialStart }),
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [done, setDone] = useState<CreatedBooking | null>(null);
   const { date, sport, duration, start, fieldId } = selection;

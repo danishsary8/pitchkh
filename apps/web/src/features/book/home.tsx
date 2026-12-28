@@ -21,7 +21,7 @@ export async function HomePage() {
   return (
     <>
       <section aria-labelledby="home-title" className="relative isolate overflow-hidden bg-[#0c1f1a] text-white">
-        <Image src="/assets/brand/hero.webp" alt="" fill priority sizes="100vw" className="-z-10 object-cover object-[50%_58%] opacity-90" />
+        <Image src="/assets/brand/hero.webp" alt="" fill priority sizes="100vw" className="-z-10 object-cover object-[50%_52%] opacity-90" />
         {/* Emerald-left scrim keeps display type crisp while letting dusk floodlights glow on the right. */}
         <div
           aria-hidden

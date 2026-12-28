@@ -25,7 +25,13 @@ export type SelectionAction =
   | { type: "clearField" }
   | { type: "reset" };
 
-export const initialSelection = (date: string): Selection => ({ date, sport: null, duration: DURATIONS[0], start: null, fieldId: null });
+export const initialSelection = (date: string, overrides?: Partial<Pick<Selection, "duration" | "start">>): Selection => ({
+  date,
+  sport: null,
+  duration: overrides?.duration ?? DURATIONS[0],
+  start: overrides?.start ?? null,
+  fieldId: null,
+});
 
 export function selectionReducer(state: Selection, action: SelectionAction): Selection {
   switch (action.type) {
